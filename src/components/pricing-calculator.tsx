@@ -1,53 +1,56 @@
 import { useEffect,useState } from "react";
 import { calculate,initialPricing } from "../lib/pricing";
-import type { Material,Pricing } from "../lib/pricing";
+import type { Pricing } from "../lib/pricing";
 type Product=Record<string,string>;
-type Saved={id:string;productId:string;name:string;data:Pricing;date:string};
-const productKey="criarte-vendas-v1-products", historyKey="criarte-vendas-v1-pricing", materialKey="criarte-vendas-v1-materials";
+const productKey="criarte-vendas-v1-products";
 const money=(n:number)=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
-const input="mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-sm";
-const primary="rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
-const secondary="rounded-xl border border-[#C68C9D] px-3 py-2 text-sm disabled:opacity-50";
+const input="mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
+const primary="rounded-xl bg-[#895A68] px-4 py-3 font-medium text-white disabled:opacity-50";
+const secondary="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
 const panel="space-y-4 rounded-2xl bg-white p-5 shadow-sm";
-const blank:Material={name:"",paid:"0",bought:"1",unit:"unidades",used:"1"};
-const units=["unidades","folhas","metros","centímetros","gramas","mililitros"];
-const names=["Papel","Impressão","Tinta","Papelão","Wire-o","Laminação","Cola","Fitas","Acabamentos","Embalagem","Outros materiais"];
-function read<T,>(key:string):T[]{const data=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(data))throw Error("Dados inválidos");return data;}
-function NumberField({label,value,onChange}:{label:string;value:string;onChange:(v:string)=>void}){return <label className="block text-sm font-medium">{label}<input className={input} type="number" min="0" step="any" value={value} onChange={e=>onChange(e.target.value)}/></label>;}
+function readProducts():Product[]{const data=JSON.parse(localStorage.getItem(productKey)||"[]");if(!Array.isArray(data))throw Error("Dados inválidos");return data;}
+function savedPricing(item?:Product):Pricing {
+ if(item?.pricing){try{const raw=JSON.parse(item.pricing);if(typeof raw.materials==="string"&&Object.keys(initialPricing).every(k=>typeof raw[k]==="string"))return Object.fromEntries(Object.keys(initialPricing).map(k=>[k,raw[k]])) as Pricing;}catch{/* use empty form */}}
+ return {...initialPricing};
+}
+function NumberField({label,hint,value,onChange,integer,max}:{label:string;hint:string;value:string;onChange:(v:string)=>void;integer?:boolean;max?:number}){return <label className="block text-sm font-medium">{label}<input className={input} type="number" inputMode={integer?"numeric":"decimal"} min="0" max={max} step={integer?1:"any"} placeholder="0" value={value} onChange={e=>onChange(e.target.value)}/><span className="mt-1 block text-xs font-normal text-[#75535e]">{hint}</span></label>;}
 export function PricingCalculator({initialProduct,onOffer}:{initialProduct:string;onOffer:(data:{name:string;cost:number;price:number;fees:number})=>void}){
  const [p,setP]=useState<Pricing>(initialPricing);
  const [products,setProducts]=useState<Product[]>([]);
- const [history,setHistory]=useState<Saved[]>([]);
- const [library,setLibrary]=useState<Material[]>([]);
  const [productId,setProductId]=useState("");
- const [name,setName]=useState("");
  const [notice,setNotice]=useState("");
  const [ready,setReady]=useState(false);
- function loadProduct(id:string,items:Product[]){const item=items.find(x=>x.id===id);setProductId(id);setName(item?.name||"");if(item?.pricing){try{setP({...initialPricing,...JSON.parse(item.pricing),current:item.price||"0"});return;}catch{/* use stored totals */}}setP({...initialPricing,base:item?.cost||"0",current:item?.price||"0"});}
- useEffect(()=>{try{const items=read<Product>(productKey);setProducts(items);setHistory(read<Saved>(historyKey));setLibrary(read<Material>(materialKey));loadProduct(initialProduct,items);setReady(true);}catch{setNotice("Não foi possível carregar os dados locais.");}},[initialProduct]);
+ useEffect(()=>{try{const items=readProducts();setProducts(items);const item=items.find(x=>x.id===initialProduct);setProductId(item?.id||"");setP(savedPricing(item));setReady(true);}catch{setNotice("Não foi possível carregar os produtos.");}},[initialProduct]);
  const result=calculate(p);
- function change(k:Exclude<keyof Pricing,"materials">,v:string){setP(old=>({...old,[k]:v}));setNotice("");}
- function material(i:number,k:keyof Material,v:string){setP(old=>({...old,materials:old.materials.map((m,j)=>j===i?{...m,[k]:v}:m)}));}
- function saveMaterial(m:Material){if(!m.name.trim()||!Number.isFinite(Number(m.paid))||m.paid.trim()===""||Number(m.paid)<0||!Number.isFinite(Number(m.bought))||Number(m.bought)<=0){setNotice("Preencha nome, preço e quantidade comprada válidos.");return;}try{const next=[...read<Material>(materialKey).filter(x=>x.name!==m.name||x.unit!==m.unit),{...m,used:"1"}];localStorage.setItem(materialKey,JSON.stringify(next));setLibrary(next);setNotice("Material salvo para reutilização.");}catch{setNotice("Não foi possível salvar o material.");}}
- function save(updateProduct:boolean){if(!result||!ready)return;try{const latest=read<Product>(productKey);if(updateProduct&&!latest.some(x=>x.id===productId)){setNotice("Selecione um produto existente.");return;}if(updateProduct&&!window.confirm("Atualizar custo e preço de venda deste produto?"))return;
- const data={...p,current:updateProduct?result.price.toFixed(2):p.current};const record:Saved={id:crypto.randomUUID(),productId,name:name.trim()||"Cálculo sem nome",data,date:new Date().toISOString()};const next=[record,...read<Saved>(historyKey)];localStorage.setItem(historyKey,JSON.stringify(next));setHistory(next);
- if(updateProduct){const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(data)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setP(data);}setNotice(updateProduct?"Cálculo e produto atualizados.":"Cálculo salvo no histórico.");}catch{setNotice("Não foi possível concluir todos os salvamentos. Confira o histórico e o produto.");}}
- const field=(key:Exclude<keyof Pricing,"materials">,label:string)=><NumberField key={key} label={label} value={p[key]} onChange={v=>change(key,v)}/>;
- return <div className="space-y-5">
- <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">Calcule por unidade produzida. Os dados ficam neste navegador até a integração do banco de dados.</p>
- <section className={panel}><h2 className="text-xl font-semibold">Produto</h2><label className="block text-sm">Produto cadastrado<select className={input} value={productId} onChange={e=>loadProduct(e.target.value,products)}><option value="">Cálculo avulso</option>{products.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label className="block text-sm">Nome do cálculo<input className={input} value={name} onChange={e=>setName(e.target.value)}/></label>{field("base","Custos adicionais já conhecidos (R$)")}<p className="text-xs">Se detalhar um custo nos materiais abaixo, retire-o deste campo para não contar duas vezes.</p></section>
- <section className={panel}><h2 className="text-xl font-semibold">Materiais utilizados</h2><p className="text-sm">Use a mesma unidade na quantidade comprada e utilizada. Ex.: 100 folhas por R$ 30, usando 10 folhas, custam R$ 3.</p><datalist id="material-names">{names.map(n=><option key={n} value={n}/>)}</datalist>
- {p.materials.map((m,i)=><div key={i} className="space-y-3 rounded-xl border border-[#F5DFE5] p-4"><label className="block text-sm">Material<input className={input} list="material-names" value={m.name} onChange={e=>material(i,"name",e.target.value)}/></label><div className="grid gap-3 sm:grid-cols-2"><NumberField label="Preço pago (R$)" value={m.paid} onChange={v=>material(i,"paid",v)}/><NumberField label="Quantidade comprada" value={m.bought} onChange={v=>material(i,"bought",v)}/><label className="block text-sm">Unidade<select className={input} value={m.unit} onChange={e=>material(i,"unit",e.target.value)}>{units.map(u=><option key={u}>{u}</option>)}</select></label><NumberField label="Quantidade utilizada" value={m.used} onChange={v=>material(i,"used",v)}/></div><p className="font-medium">Custo utilizado: {Number(m.bought)>0&&Number(m.paid)>=0&&Number(m.used)>=0?money(Number(m.paid)*Number(m.used)/Number(m.bought)):"Informe valores válidos"}</p><div className="flex flex-wrap gap-2"><button className={secondary} onClick={()=>saveMaterial(m)}>Salvar material recorrente</button><button className={secondary} onClick={()=>setP(old=>({...old,materials:old.materials.filter((_,j)=>i!==j)}))}>Remover</button></div></div>)}
- <button className={primary} onClick={()=>setP(old=>({...old,materials:[...old.materials,{...blank}]}))}>Adicionar material</button>
- {library.length>0&&<label className="block text-sm">Reutilizar material salvo<select className={input} value="" onChange={e=>{if(e.target.value!=="")setP(old=>({...old,materials:[...old.materials,{...library[Number(e.target.value)]}]}));}}><option value="">Escolher material</option>{library.map((m,i)=><option key={i} value={i}>{m.name} — {m.unit}</option>)}</select></label>}</section>
- <section className={panel}><h2 className="text-xl font-semibold">Mão de obra e despesas</h2><div className="grid gap-4 sm:grid-cols-2">{field("minutes","Tempo de produção (minutos)")}{field("hourly","Valor da hora (R$)")}{field("energy","Energia por produto (R$)")}{field("fixed","Despesas fixas por produto (R$)")}{field("other","Outros custos (R$)")}{field("waste","Desperdício sobre materiais (%)")}</div></section>
- <section className={panel}><h2 className="text-xl font-semibold">Taxas e lucro desejado</h2><div className="grid gap-4 sm:grid-cols-2">{field("card","Taxa de cartão (%)")}{field("platform","Taxa de plataforma (%)")}{field("margin","Margem desejada sobre a venda (%)")}{field("current","Preço praticado atualmente (R$)")}</div><p className="text-xs">Margem é o lucro dividido pelo preço de venda; acréscimo é a diferença entre preço e custo dividida pelo custo.</p></section>
- <section className={panel}><h2 className="text-xl font-semibold">Simulações</h2><div className="grid gap-4 sm:grid-cols-3">{field("discount","Desconto sobre preço sugerido (%)")}{field("wholesale","Desconto no atacado (%)")}{field("quantity","Quantidade no atacado")}</div></section>
- <section className={panel}><h2 className="text-xl font-semibold">Resultado da precificação</h2>{!result?<p role="alert" className="text-red-800">Confira os valores: quantidades compradas maiores que zero, campos não negativos, descontos até 100%, quantidade inteira e margem mais taxas abaixo de 100%.</p>:<>
- <div className="grid gap-3 sm:grid-cols-2">{[["Materiais",money(result.materials)],["Desperdício",money(result.materials*Number(p.waste)/100)],["Mão de obra",money(result.labor)],["Custo total",money(result.cost)],["Preço mínimo sem prejuízo",money(result.minimum)],["Preço sugerido",money(result.price)],["Lucro líquido estimado",money(result.regular.profit)],["Margem de lucro",result.regular.margin.toFixed(2)+"%"],["Acréscimo sobre custo",result.cost>0?result.markup.toFixed(2)+"%":"Não aplicável"]].map(([label,value])=><div key={label} className="rounded-xl bg-[#F5DFE5] p-4"><p className="text-sm">{label}</p><p className="text-xl font-semibold">{value}</p></div>)}</div>
- {[["Preço atual",result.current],["Com desconto",result.discounted],["Atacado por unidade",result.wholesale]].map(([label,value])=>{const v=value as typeof result.current;return <div key={String(label)} className="rounded-xl border border-[#F5DFE5] p-3"><p className="font-semibold">{String(label)}: {money(v.sale)}</p><p>Lucro: {money(v.profit)} · Margem: {v.margin.toFixed(2)}%</p>{v.profit< -0.000001?<p className="text-red-800">Atenção: prejuízo.</p>:v.margin+0.000001<Number(p.margin)?<p className="text-amber-800">Margem abaixo da desejada.</p>:null}</div>;})}<p>Faturamento no atacado: {money(result.wholesale.sale*Number(p.quantity))}</p><p>Lucro total no atacado: {money(result.wholesaleTotal)}</p>
- <div className="flex flex-wrap gap-2"><button className={primary} disabled={!ready} onClick={()=>save(false)}>Salvar cálculo</button><button className={primary} disabled={!ready||!productId} onClick={()=>save(true)}>Salvar custo e preço no produto</button><button className={secondary} onClick={()=>onOffer({name,cost:result.cost,price:result.price,fees:Number(p.card)+Number(p.platform)})}>Enviar para Criar Ofertas</button></div></>}</section>
- {notice&&<p role="status" className="rounded-xl bg-[#F5DFE5] p-3">{notice}</p>}
- <section className={panel}><h2 className="text-xl font-semibold">Histórico de cálculos</h2>{!history.length&&<p className="text-sm">Nenhum cálculo salvo.</p>}{history.map(h=><div key={h.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"><span>{h.name} · {new Date(h.date).toLocaleDateString("pt-BR")}</span><button className={secondary} onClick={()=>{setP(h.data);setName(h.name);setProductId(products.some(x=>x.id===h.productId)?h.productId:"");setNotice("Cálculo carregado.");}}>Reabrir</button><button className={secondary} onClick={()=>{if(!window.confirm("Excluir cálculo do histórico?"))return;try{const next=read<Saved>(historyKey).filter(x=>x.id!==h.id);localStorage.setItem(historyKey,JSON.stringify(next));setHistory(next);}catch{setNotice("Não foi possível excluir.");}}}>Excluir</button></div>)}</section>
+ const selected=products.find(x=>x.id===productId);
+ function change(k:keyof Pricing,v:string){setP(old=>({...old,[k]:v}));setNotice("");}
+ function select(id:string){setProductId(id);const item=products.find(x=>x.id===id);if(item?.pricing){const saved=savedPricing(item);if(saved.materials!=="")setP(saved);}setNotice("");}
+ function clear(){setP({...initialPricing});setProductId("");setNotice("");}
+ function save(){if(!result||!ready||!productId)return;try{const latest=readProducts();if(!latest.some(x=>x.id===productId)){setNotice("Produto não encontrado. Selecione outro produto.");return;}if(!window.confirm("Salvar o novo custo e preço neste produto?"))return;const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(p)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setNotice("Custo e preço salvos no produto com sucesso.");}catch{setNotice("Não foi possível salvar. Verifique o armazenamento do navegador.");}}
+ const field=(key:keyof Pricing,label:string,hint:string,integer=false,max?:number)=><NumberField key={key} label={label} hint={hint} value={p[key]} onChange={v=>change(key,v)} integer={integer} max={max}/>;
+ const started=Object.values(p).some(v=>v!=="");
+ return <div className="mx-auto max-w-2xl space-y-5">
+ <section className={panel}><h2 className="text-xl font-semibold">1. Custos de produção</h2><p className="text-sm text-[#75535e]">Informe os gastos para produzir uma unidade.</p>
+ {field("materials","Custo total dos materiais (R$)","Some tudo que utilizou: papel, papelão, impressão, cola, wire-o e embalagem. Ex.: R$ 15,00.")}
+ <div className="grid grid-cols-2 gap-3">{field("hours","Horas de produção","Ex.: 1 hora.",true)}{field("minutes","Minutos de produção","Ex.: 30 minutos.",true,59)}</div>
+ {field("hourly","Valor da hora de trabalho (R$)","Quanto deseja receber por hora trabalhada? Ex.: R$ 20,00.")}
+ {field("indirect","Despesas indiretas por produto (opcional)","Parcela de despesas do ateliê atribuída a uma unidade. Ex.: R$ 2,00.")}
+ {field("other","Outros custos (opcional)","Gastos extras que ainda não foram incluídos. Ex.: R$ 1,00.")}
+ </section>
+ <section className={panel}><h2 className="text-xl font-semibold">2. Precificação</h2>
+ {field("margin","Margem de lucro desejada (%)","Parte do preço de venda que deseja ter como lucro. Ex.: 30%.")}
+ {field("fees","Taxas de venda (%) — opcional","Some as taxas percentuais de cartão ou plataforma. Ex.: 5%. Se não houver, deixe vazio.")}
+ </section>
+ <section className={panel}><h2 className="text-xl font-semibold">3. Resultado automático</h2>
+ {result?<div className="space-y-3" aria-live="polite">{[["Custo dos materiais",money(result.materials)],["Custo da mão de obra",money(result.labor)],["Total das despesas adicionais",money(result.additional)],["Custo total de produção",money(result.cost)]].map(([label,value])=><div key={label} className="flex justify-between gap-3 border-b border-[#F5DFE5] pb-2 text-sm"><span>{label}</span><strong>{value}</strong></div>)}
+ <div className="rounded-2xl bg-[#F5DFE5] p-5"><p className="text-sm">Preço de venda sugerido</p><p className="text-3xl font-semibold text-[#895A68]">{money(result.price)}</p></div>
+ <div className="flex justify-between gap-3"><span>Lucro por produto</span><strong>{money(result.profit)}</strong></div><div className="flex justify-between gap-3"><span>Margem de lucro efetiva</span><strong>{result.margin.toFixed(2).replace(".",",")}%</strong></div><p className="text-xs text-[#75535e]">O lucro já desconta os custos e as taxas de venda informadas.</p></div>:<p role="status" className="text-sm text-[#75535e]">{started?"Informe materiais e margem, um custo total positivo e valores não negativos. Use minutos de 0 a 59; informe o valor da hora se houver tempo de produção. Margem e taxas devem somar menos de 100%.":"Preencha os campos acima para visualizar o resultado."}</p>}
+ <button className={secondary} onClick={clear}>Limpar campos</button></section>
+ <section className={panel}><h2 className="text-xl font-semibold">4. Salvar no produto</h2><label className="block text-sm">Produto cadastrado<select className={input} value={productId} onChange={e=>select(e.target.value)}><option value="">Selecione um produto</option>{products.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+ {selected&&<p className="text-xs">Custo cadastrado: {money(Number(selected.cost||0))} · Preço atual: {money(Number(selected.price||0))}</p>}
+ {!products.length&&<p className="text-sm">Cadastre um produto em Meus Produtos para salvar o cálculo.</p>}
+ <p className="text-xs text-[#75535e]">Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular automaticamente. Os dados ficam neste navegador.</p>
+ <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={save}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
+ {notice&&<p role="status" className="rounded-xl bg-[#F5DFE5] p-3 text-sm">{notice}</p>}</section>
  </div>;
 }
