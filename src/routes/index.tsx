@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { Registry } from "../components/registry";
 import { Home, Package, Users, CalendarDays, UserRound, Sparkles, Camera, Tag, MessageCircle, Calculator, ArrowRight, ChevronLeft } from "lucide-react";
 
 export const Route = createFileRoute("/")({ component: Index, head: () => ({ meta: [{ title: "Criarte Vendas | Criarte com Propósito" }] }) });
@@ -42,7 +43,7 @@ function Index() {
         </> : <>
           <button onClick={() => setPage("Início")} className="mb-5 flex items-center gap-1 text-[#895A68]"><ChevronLeft size={20}/> Voltar ao início</button>
           <h1 className="mb-2 text-3xl font-semibold">{page}</h1><p className="mb-6 text-[#75535e]">{tools.find(t => t.title === page)?.description}</p>
-          {page === "Preço e Lucro" ? <section className="max-w-xl space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+          {page === "Meus Produtos" || page === "Minhas Clientes" ? <Registry key={page} kind={page === "Meus Produtos" ? "products" : "clients"} onPrice={value => {setCost(value);setPage("Preço e Lucro");}}/> : page === "Preço e Lucro" ? <section className="max-w-xl space-y-4 rounded-2xl bg-white p-6 shadow-sm">
             <h2 className="text-xl font-semibold">Simulação inicial de preço</h2>
             {[{label:"Custo total (R$)",value:cost,set:setCost},{label:"Margem desejada (%)",value:margin,set:setMargin},{label:"Taxas (%)",value:fees,set:setFees}].map(f => <label key={f.label} className="block text-sm font-medium">{f.label}<input type="number" min="0" step="0.01" value={f.value} onChange={e => f.set(e.target.value)} className="mt-1 block w-full rounded-xl border border-[#C68C9D] p-3"/></label>)}
             {valid ? <div className="rounded-xl bg-[#F5DFE5] p-4"><p>Preço mínimo: {money(Number(cost)/(1-Number(fees)/100))}</p><p className="mt-2 text-xl font-semibold">Preço sugerido: {money(price)}</p><p>Lucro estimado: {money(price*(1-Number(fees)/100)-Number(cost))}</p></div> : <p className="text-sm">Informe um custo válido. Margem e taxas devem somar menos de 100%.</p>}
