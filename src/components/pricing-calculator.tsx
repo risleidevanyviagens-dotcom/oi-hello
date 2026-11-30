@@ -14,19 +14,20 @@ function savedPricing(item?:Product):Pricing {
  return {...initialPricing};
 }
 function NumberField({label,hint,value,onChange,integer,max}:{label:string;hint:string;value:string;onChange:(v:string)=>void;integer?:boolean;max?:number}){return <label className="block text-sm font-medium">{label}<input className={input} type="number" inputMode={integer?"numeric":"decimal"} min="0" max={max} step={integer?1:"any"} placeholder="0" value={value} onChange={e=>onChange(e.target.value)}/><span className="mt-1 block text-xs font-normal text-[#75535e]">{hint}</span></label>;}
-export function PricingCalculator({initialProduct,onOffer}:{initialProduct:string;onOffer:(data:{name:string;cost:number;price:number;fees:number})=>void}){
+export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProduct:string;onReturn?:()=>void;onOffer:(data:{name:string;cost:number;price:number;fees:number})=>void}){
  const [p,setP]=useState<Pricing>(initialPricing);
  const [products,setProducts]=useState<Product[]>([]);
  const [productId,setProductId]=useState("");
  const [notice,setNotice]=useState("");
+ const [saved,setSaved]=useState(false);
  const [ready,setReady]=useState(false);
  useEffect(()=>{try{const items=readProducts();setProducts(items);const item=items.find(x=>x.id===initialProduct);setProductId(item?.id||"");setP(savedPricing(item));setReady(true);}catch{setNotice("Não foi possível carregar os produtos.");}},[initialProduct]);
  const result=calculate(p);
  const selected=products.find(x=>x.id===productId);
- function change(k:keyof Pricing,v:string){setP(old=>({...old,[k]:v}));setNotice("");}
- function select(id:string){setProductId(id);const item=products.find(x=>x.id===id);if(item?.pricing){const saved=savedPricing(item);if(saved.materials!=="")setP(saved);}setNotice("");}
- function clear(){setP({...initialPricing});setProductId("");setNotice("");}
- function save(){if(!result||!ready||!productId)return;try{const latest=readProducts();if(!latest.some(x=>x.id===productId)){setNotice("Produto não encontrado. Selecione outro produto.");return;}if(!window.confirm("Salvar o novo custo e preço neste produto?"))return;const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(p)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setNotice("Custo e preço salvos no produto com sucesso.");}catch{setNotice("Não foi possível salvar. Verifique o armazenamento do navegador.");}}
+ function change(k:keyof Pricing,v:string){setSaved(false);setP(old=>({...old,[k]:v}));setNotice("");}
+ function select(id:string){setSaved(false);setProductId(id);const item=products.find(x=>x.id===id);if(item?.pricing){const saved=savedPricing(item);if(saved.materials!=="")setP(saved);}setNotice("");}
+ function clear(){setSaved(false);setP({...initialPricing});setProductId("");setNotice("");}
+ function save(){if(!result||!ready||!productId)return;try{const latest=readProducts();if(!latest.some(x=>x.id===productId)){setNotice("Produto não encontrado. Selecione outro produto.");return;}if(!window.confirm("Salvar o novo custo e preço neste produto?"))return;const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(p)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setSaved(true);setNotice("Custo e preço salvos no produto com sucesso.");}catch{setNotice("Não foi possível salvar. Verifique o armazenamento do navegador.");}}
  const field=(key:keyof Pricing,label:string,hint:string,integer=false,max?:number)=><NumberField key={key} label={label} hint={hint} value={p[key]} onChange={v=>change(key,v)} integer={integer} max={max}/>;
  const started=Object.values(p).some(v=>v!=="");
  return <div className="mx-auto max-w-2xl space-y-5">
@@ -47,10 +48,11 @@ export function PricingCalculator({initialProduct,onOffer}:{initialProduct:strin
  <div className="flex justify-between gap-3"><span>Lucro por produto</span><strong>{money(result.profit)}</strong></div><div className="flex justify-between gap-3"><span>Margem de lucro efetiva</span><strong>{result.margin.toFixed(2).replace(".",",")}%</strong></div><p className="text-xs text-[#75535e]">O lucro já desconta os custos e as taxas de venda informadas.</p></div>:<p role="status" className="text-sm text-[#75535e]">{started?"Informe materiais e margem, um custo total positivo e valores não negativos. Informe o tempo total em minutos inteiros; informe o valor da hora se houver tempo de produção. Margem e taxas devem somar menos de 100%.":"Preencha os campos acima para visualizar o resultado."}</p>}
  <button className={secondary} onClick={clear}>Limpar campos</button></section>
  <section className={panel}><h2 className="text-xl font-semibold">4. Salvar no produto</h2><label className="block text-sm">Produto cadastrado<select className={input} value={productId} onChange={e=>select(e.target.value)}><option value="">Selecione um produto</option>{products.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
- {selected&&<p className="text-xs">Custo cadastrado: {money(Number(selected.cost||0))} · Preço atual: {money(Number(selected.price||0))}</p>}
+ {selected&&<p className="text-xs">Custo cadastrado: {selected.cost==null||selected.cost===""?"Não definido":money(Number(selected.cost))} · Preço atual: {selected.price==null||selected.price===""?"Não definido":money(Number(selected.price))}</p>}
  {!products.length&&<p className="text-sm">Cadastre um produto em Meus Produtos para salvar o cálculo.</p>}
  <p className="text-xs text-[#75535e]">Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular automaticamente. Os dados ficam neste navegador.</p>
  <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={save}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
+ {saved&&onReturn&&<button className={secondary} onClick={onReturn}>Voltar para Meus Produtos</button>}
  {notice&&<p role="status" className="rounded-xl bg-[#F5DFE5] p-3 text-sm">{notice}</p>}</section>
  </div>;
 }
