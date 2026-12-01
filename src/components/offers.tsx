@@ -13,7 +13,7 @@ const secondary="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:o
 function read<T,>(k:string):T[]{const x=JSON.parse(localStorage.getItem(k)||"[]");if(!Array.isArray(x))throw Error("Dados inválidos");return x;}
 function fromProduct(p:Product):OfferItem{return {id:p.id,name:p.name,photo:p.photo||"",price:p.price||"",cost:p.cost||"",qty:"1"};}
 function Field({label,value,change,type="text"}:{label:string;value:string;change:(v:string)=>void;type?:string}){return <label className="block text-sm font-medium">{label}<input className={input} type={type} min={type==="number"?0:undefined} step={type==="number"?"any":undefined} value={value} onChange={e=>change(e.target.value)}/></label>;}
-export function Offers({seed,onMessage}:{seed:OfferSeed|null;onMessage:(draft:OfferDraft,id:string)=>void}){
+export function Offers({seed,onMessage,initialProduct}:{initialProduct?:string;seed:OfferSeed|null;onMessage:(draft:OfferDraft,id:string)=>void}){
  const [d,setD]=useState<OfferDraft>(initialOffer);
  const [products,setProducts]=useState<Product[]>([]);
  const [saved,setSaved]=useState<Saved[]>([]);
@@ -22,7 +22,7 @@ export function Offers({seed,onMessage}:{seed:OfferSeed|null;onMessage:(draft:Of
  const [error,setError]=useState(false);
  const [ready,setReady]=useState(false);
  const [pending,setPending]=useState<Confirmation|null>(null);
- useEffect(()=>{try{const items=read<Product>("criarte-vendas-v1-products");setProducts(items);setSaved(read<Saved>(key));if(seed){const p=items.find(x=>x.id===seed.productId);setD({...initialOffer,main:{...(p?fromProduct(p):emptyItem),name:seed.name,price:seed.price.toFixed(2),cost:seed.cost.toFixed(2)},fees:String(seed.fees)});}setReady(true);}catch{setError(true);setNotice("Não foi possível carregar os dados.");}},[seed]);
+ useEffect(()=>{try{const items=read<Product>("criarte-vendas-v1-products");setProducts(items);setSaved(read<Saved>(key));if(seed){const p=items.find(x=>x.id===seed.productId);setD({...initialOffer,main:{...(p?fromProduct(p):emptyItem),name:seed.name,price:seed.price.toFixed(2),cost:seed.cost.toFixed(2)},fees:String(seed.fees)});}else if(initialProduct){const p=items.find(x=>x.id===initialProduct);if(p){let fees="";try{fees=JSON.parse(p.pricing||"{}").fees||"";}catch{/* optional */}setD({...initialOffer,main:fromProduct(p),fees:String(fees)});}}setReady(true);}catch{setError(true);setNotice("Não foi possível carregar os dados.");}},[seed,initialProduct]);
  const combo=d.type===offerTypes[3],multi=d.type===offerTypes[4],gift=d.type===offerTypes[5];
  const result=calculateOffer(d);
  const valid=!!result&&!!d.main.name.trim()&&(!d.available||(Number.isInteger(Number(d.available))&&Number(d.available)>0));
