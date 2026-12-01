@@ -1,6 +1,6 @@
 export const contentTypes=["Divulgação de produto","Lançamento de produto","Divulgação de promoção","Legenda para Instagram","Mensagem para WhatsApp","Sequência de stories","Recuperação de clientes antigas","Resposta a pedidos de orçamento","Resposta a objeções de preço","Acompanhamento de orçamento sem resposta","Fechamento de venda","Pós-venda"] as const;
 export const tones=["Natural e acolhedor","Profissional","Persuasivo","Emocional","Promocional"] as const;
-export type Brief={type:typeof contentTypes[number];tone:typeof tones[number];productId:string;offerId:string;product:string;audience:string;goal:string;benefits:string;terms:string;extra:string};
+export type Brief={clientName?:string;clientContext?:string;type:typeof contentTypes[number];tone:typeof tones[number];productId:string;offerId:string;product:string;audience:string;goal:string;benefits:string;terms:string;extra:string};
 export const initialBrief:Brief={type:contentTypes[0],tone:tones[0],productId:"",offerId:"",product:"",audience:"",goal:"",benefits:"",terms:"",extra:""};
 export type MessageSeed=Partial<Brief>;
 export type MessageAction="generate"|"another"|"shorten"|"persuasive";
@@ -39,5 +39,5 @@ export function localCopy({brief:b,action,previous,variant}:CopyRequest):string{
  if(action==="shorten"&&previous.trim())return previous.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/^(Olá! Tudo bem\?|Oi! Tudo bem\?)\s*/,"")).filter(Boolean).join("\n");
  if(i===5)return ["Story 1 — "+hook,"Story 2 — "+(details[0]||"Conheça os detalhes do produto."),"Story 3 — "+[...details.slice(1),cta].join("\n")].join("\n\n");
  const prefix=i===4||i===2?"✨ ":"";
- return [prefix+hook,...details,cta].filter(Boolean).join("\n\n");
+ return [b.clientName?"Olá, "+b.clientName+"!":"",prefix+hook,...details,cta].filter(Boolean).join("\n\n");
 }
