@@ -16,7 +16,8 @@ export const requestSchema=z.object({
 }).strict().superRefine((r,c)=>{
  const kind=operations[r.operation];
  if(kind==="text"&&(r.image||r.width||r.height))c.addIssue({code:"custom",message:"Texto não aceita imagem ou dimensões."});
- if(kind==="imageEdit"&&!r.image)c.addIssue({code:"custom",message:"Envie a foto original."});
+ if((kind==="imageEdit"||r.operation==="image-banner"||r.operation==="image-social")&&!r.image)c.addIssue({code:"custom",message:"Envie a foto original."});
+ if(r.image&&((r.image.length-r.image.indexOf(",")-1)%4!==0))c.addIssue({code:"custom",message:"Imagem base64 inválida."});
  if(kind!=="text"&&(!r.width||!r.height))c.addIssue({code:"custom",message:"Informe as dimensões."});
 });
 export type AIRequest=z.infer<typeof requestSchema>;
