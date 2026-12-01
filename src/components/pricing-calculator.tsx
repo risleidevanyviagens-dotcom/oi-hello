@@ -1,4 +1,6 @@
 import { useEffect,useState } from "react";
+import { AppConfirm,AppNotice } from "./app-confirm";
+import type { Confirmation } from "./app-confirm";
 import { calculate,initialPricing } from "../lib/pricing";
 import type { Pricing } from "../lib/pricing";
 type Product=Record<string,string>;
@@ -19,6 +21,7 @@ export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProd
  const [products,setProducts]=useState<Product[]>([]);
  const [productId,setProductId]=useState("");
  const [notice,setNotice]=useState("");
+ const [pending,setPending]=useState<Confirmation|null>(null);
  const [saved,setSaved]=useState(false);
  const [ready,setReady]=useState(false);
  useEffect(()=>{try{const items=readProducts();setProducts(items);const item=items.find(x=>x.id===initialProduct);setProductId(item?.id||"");setP(savedPricing(item));setReady(true);}catch{setNotice("Não foi possível carregar os produtos.");}},[initialProduct]);
@@ -27,7 +30,7 @@ export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProd
  function change(k:keyof Pricing,v:string){setSaved(false);setP(old=>({...old,[k]:v}));setNotice("");}
  function select(id:string){setSaved(false);setProductId(id);const item=products.find(x=>x.id===id);if(item?.pricing){const saved=savedPricing(item);if(saved.materials!=="")setP(saved);}setNotice("");}
  function clear(){setSaved(false);setP({...initialPricing});setProductId("");setNotice("");}
- function save(){if(!result||!ready||!productId)return;try{const latest=readProducts();if(!latest.some(x=>x.id===productId)){setNotice("Produto não encontrado. Selecione outro produto.");return;}if(!window.confirm("Salvar o novo custo e preço neste produto?"))return;const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(p)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setSaved(true);setNotice("Custo e preço salvos no produto com sucesso.");}catch{setNotice("Não foi possível salvar. Verifique o armazenamento do navegador.");}}
+ function save(){if(!result||!ready||!productId)return;try{const latest=readProducts();if(!latest.some(x=>x.id===productId)){setNotice("Produto não encontrado. Selecione outro produto.");return;}const updated=latest.map(x=>x.id===productId?{...x,cost:result.cost.toFixed(2),price:result.price.toFixed(2),pricing:JSON.stringify(p)}:x);localStorage.setItem(productKey,JSON.stringify(updated));setProducts(updated);setSaved(true);setNotice("Produto atualizado com sucesso!");}catch{setNotice("Não foi possível salvar. Verifique o armazenamento do navegador.");}}
  const field=(key:keyof Pricing,label:string,hint:string,integer=false,max?:number)=><NumberField key={key} label={label} hint={hint} value={p[key]} onChange={v=>change(key,v)} integer={integer} max={max}/>;
  const started=Object.values(p).some(v=>v!=="");
  return <div className="mx-auto max-w-2xl space-y-5">
@@ -51,8 +54,8 @@ export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProd
  {selected&&<p className="text-xs">Custo cadastrado: {selected.cost==null||selected.cost===""?"Não definido":money(Number(selected.cost))} · Preço atual: {selected.price==null||selected.price===""?"Não definido":money(Number(selected.price))}</p>}
  {!products.length&&<p className="text-sm">Cadastre um produto em Meus Produtos para salvar o cálculo.</p>}
  <p className="text-xs text-[#75535e]">Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular automaticamente. Os dados ficam neste navegador.</p>
- <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={save}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
+ <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={()=>setPending({title:"Deseja atualizar este produto?",message:"O custo de produção e o preço de venda serão atualizados.",action:save})}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
  {saved&&onReturn&&<button className={secondary} onClick={onReturn}>Voltar para Meus Produtos</button>}
- {notice&&<p role="status" className="rounded-xl bg-[#F5DFE5] p-3 text-sm">{notice}</p>}</section>
+ <AppNotice message={notice} error={notice!=="Produto atualizado com sucesso!"}/><AppConfirm pending={pending} onClose={()=>setPending(null)}/></section>
  </div>;
 }
