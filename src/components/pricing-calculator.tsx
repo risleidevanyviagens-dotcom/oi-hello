@@ -16,7 +16,7 @@ function savedPricing(item?:Product):Pricing {
  return {...initialPricing};
 }
 function NumberField({label,hint,value,onChange,integer,max}:{label:string;hint:string;value:string;onChange:(v:string)=>void;integer?:boolean;max?:number}){return <label className="block text-sm font-medium">{label}<input className={input} type="number" inputMode={integer?"numeric":"decimal"} min="0" max={max} step={integer?1:"any"} placeholder="0" value={value} onChange={e=>onChange(e.target.value)}/><span className="mt-1 block text-xs font-normal text-[#75535e]">{hint}</span></label>;}
-export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProduct:string;onReturn?:()=>void;onOffer:(data:{name:string;cost:number;price:number;fees:number})=>void}){
+export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProduct:string;onReturn?:()=>void;onOffer:(data:{productId?:string;name:string;cost:number;price:number;fees:number})=>void}){
  const [p,setP]=useState<Pricing>(initialPricing);
  const [products,setProducts]=useState<Product[]>([]);
  const [productId,setProductId]=useState("");
@@ -54,7 +54,7 @@ export function PricingCalculator({initialProduct,onOffer,onReturn}:{initialProd
  {selected&&<p className="text-xs">Custo cadastrado: {selected.cost==null||selected.cost===""?"Não definido":money(Number(selected.cost))} · Preço atual: {selected.price==null||selected.price===""?"Não definido":money(Number(selected.price))}</p>}
  {!products.length&&<p className="text-sm">Cadastre um produto em Meus Produtos para salvar o cálculo.</p>}
  <p className="text-xs text-[#75535e]">Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular automaticamente. Os dados ficam neste navegador.</p>
- <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={()=>setPending({title:"Deseja atualizar este produto?",message:"O custo de produção e o preço de venda serão atualizados.",action:save})}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
+ <div className="flex flex-wrap gap-2"><button className={primary} disabled={!result||!ready||!productId} onClick={()=>setPending({title:"Deseja atualizar este produto?",message:"O custo de produção e o preço de venda serão atualizados.",action:save})}>Salvar custo e preço</button><button className={secondary} disabled={!result} onClick={()=>{if(result)onOffer({productId:selected?.id,name:selected?.name||"",cost:result.cost,price:result.price,fees:Number(p.fees)});}}>Enviar para Criar Ofertas</button></div>
  {saved&&onReturn&&<button className={secondary} onClick={onReturn}>Voltar para Meus Produtos</button>}
  <AppNotice message={notice} error={notice!=="Produto atualizado com sucesso!"}/><AppConfirm pending={pending} onClose={()=>setPending(null)}/></section>
  </div>;
