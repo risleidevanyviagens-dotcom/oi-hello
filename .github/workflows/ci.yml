@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,10 +15,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
+      - name: Repair dependencies and formatting on isolated branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ci-security-format'
+        run: |
+          bun -e 'const p=await Bun.file("package.json").json(); Object.assign(p.overrides,{"cross-spawn":">=7.1.0 <8","ws":">=8.23.0 <9","esbuild":">=0.25.0 <0.26"}); await Bun.write("package.json",JSON.stringify(p,null,2)+"\n")'
+          bun install
+          bunx --no-install prettier --write src
+          git diff --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json bun.lock src
+          if ! git diff --cached --quiet; then
+            git commit -m "Fix formatting and vulnerable dependency resolutions"
+            git push origin HEAD:fix/ci-security-format
+          fi
       - name: Install dependencies
         id: install
         run: bun install --frozen-lockfile
