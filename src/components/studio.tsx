@@ -1,0 +1,58 @@
+import {useEffect,useState} from "react";
+import {AppNotice,AppConfirm} from "./app-confirm";
+import type {Confirmation} from "./app-confirm";
+import {edits,styles,formats,needsProvider,readPhoto,renderStudio} from "../lib/studio";
+import type {Edit,Banner,ImageProvider} from "../lib/studio";
+import {calculateOffer,offerMessage,brl} from "../lib/offers";
+import type {OfferDraft} from "../lib/offers";
+import type {MessageSeed} from "../lib/messages";
+type Product=Record<string,string>;
+type SavedOffer={id:string;draft:OfferDraft};
+type GalleryItem={id:string;image:string;name:string;seed:MessageSeed;format:string};
+const panel="space-y-4 rounded-2xl bg-white p-5 shadow-sm";
+const input="mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
+const primary="rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
+const secondary="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
+const empty:Banner={name:"",headline:"",price:"",terms:"",logo:""};
+const galleryKey="criarte-vendas-v1-gallery";
+function read<T,>(key:string):T[]{const data=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(data))throw Error("Dados inválidos");return data;}
+function download(src:string,name:string){const a=document.createElement("a");a.href=src;a.download=(name||"criarte-divulgacao").replace(/[^\p{L}\p{N}_-]+/gu,"-")+".png";a.click();}
+export function Studio({provider,onMessage}:{provider?:ImageProvider;onMessage:(seed:MessageSeed)=>void}){
+ const [products,setProducts]=useState<Product[]>([]);
+ const [offers,setOffers]=useState<SavedOffer[]>([]);
+ const [gallery,setGallery]=useState<GalleryItem[]>([]);
+ const [productId,setProductId]=useState("");
+ const [offerId,setOfferId]=useState("");
+ const [original,setOriginal]=useState("");
+ const [result,setResult]=useState("");
+ const [edit,setEdit]=useState<Edit>(edits[2]);
+ const [style,setStyle]=useState<string>(styles[0]);
+ const [description,setDescription]=useState("");
+ const [format,setFormat]=useState(0);
+ const [banner,setBanner]=useState<Banner>(empty);
+ const [variant,setVariant]=useState(0);
+ const [busy,setBusy]=useState(false);
+ const [ready,setReady]=useState(false);
+ const [notice,setNotice]=useState("");
+ const [error,setError]=useState(false);
+ const [pending,setPending]=useState<Confirmation|null>(null);
+ useEffect(()=>{try{setProducts(read<Product>("criarte-vendas-v1-products"));setOffers(read<SavedOffer>("criarte-vendas-v1-offers"));setGallery(read<GalleryItem>(galleryKey));setReady(true);}catch{fail("Não foi possível carregar os dados locais.");}},[]);
+ function fail(message:string){setError(true);setNotice(message);}
+ function success(message:string){setError(false);setNotice(message);}
+ function reset(){setResult("");setVariant(0);setNotice("");}
+ function chooseProduct(id:string){const p=products.find(x=>x.id===id);setProductId(id);setOfferId("");setOriginal(p?.photo||"");setBanner({...empty,name:p?.name||"",price:p?.price&&Number.isFinite(Number(p.price))?brl(Number(p.price)):"",terms:p?.deadline?"Prazo: "+p.deadline:""});reset();}
+ function chooseOffer(id:string){const o=offers.find(x=>x.id===id);if(!o){setOfferId("");reset();return;}const r=calculateOffer(o.draft);if(!r){fail("Revise a oferta antes de divulgar.");return;}const p=products.find(x=>x.id===o.draft.main.id);setOfferId(id);setProductId(o.draft.main.id);setOriginal(o.draft.main.photo||p?.photo||"");setBanner({...empty,name:o.draft.main.name,headline:"Oferta especial",price:brl(r.promo),terms:[o.draft.type==="Combo de produtos"?o.draft.extra.qty+" × "+o.draft.extra.name:"",o.draft.type==="Compre mais e pague menos"?"Leve "+o.draft.main.qty+", pague "+o.draft.payQty:"",o.draft.type==="Compre e ganhe um brinde"?"Brinde: "+o.draft.extra.qty+" × "+o.draft.extra.name:"",o.draft.available?"Disponíveis: "+o.draft.available:"",o.draft.deadline?"Até "+o.draft.deadline.split("-").reverse().join("/"):"",o.draft.conditions].filter(Boolean).join("\n")});reset();}
+ async function upload(file:File|undefined,logo=false){if(!file)return;setBusy(true);try{const src=await readPhoto(file);if(logo)setBanner(b=>({...b,logo:src}));else setOriginal(src);reset();}catch(e){fail(e instanceof Error?e.message:"Não foi possível abrir a foto.");}finally{setBusy(false);}}
+ async function generate(another=false){if(!original||busy)return;setBusy(true);setNotice("");try{const next=another?variant+1:variant;const f=formats[format];const image=await renderStudio({original,edit,style,description,width:f.width,height:f.height,variant:next},banner,provider);setResult(image);setVariant(next);success("Imagem editada com sucesso!");}catch(e){fail(e instanceof Error?e.message:"Não foi possível editar a imagem.");}finally{setBusy(false);}}
+ function seed():MessageSeed{const o=offers.find(x=>x.id===offerId);const r=o?calculateOffer(o.draft):null;const p=products.find(x=>x.id===productId);return {type:o?"Divulgação de promoção":"Divulgação de produto",productId,offerId,product:banner.name||p?.name||"",benefits:p?.description||"",terms:o&&r?offerMessage(o.draft,r):[banner.price,banner.terms].filter(Boolean).join("\n"),extra:banner.headline};}
+ function persist(next:GalleryItem[]){try{localStorage.setItem(galleryKey,JSON.stringify(next));setGallery(next);return true;}catch{fail("Não foi possível salvar a imagem. O armazenamento local pode estar cheio.");return false;}}
+ function save(){if(!result||!ready)return;if(persist([{id:crypto.randomUUID(),image:result,name:banner.name||"Imagem de divulgação",seed:seed(),format:formats[format].name},...gallery]))success("Imagem salva na galeria!");}
+ return <div className="mx-auto max-w-3xl space-y-5"><AppNotice message={provider?"Serviço de edição conectado.":"Edição local disponível. Remoção de fundo e cenários com IA aguardam integração externa."}/>
+ <section className={panel}><h2 className="text-xl font-semibold">1. Escolha a fotografia</h2><fieldset disabled={busy} className="space-y-3"><label className="block text-sm">Produto cadastrado<select className={input} value={productId} onChange={e=>chooseProduct(e.target.value)}><option value="">Foto da galeria</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><label className="block text-sm">Oferta cadastrada (opcional)<select className={input} value={offerId} onChange={e=>chooseOffer(e.target.value)}><option value="">Nenhuma oferta</option>{offers.map(o=><option key={o.id} value={o.id}>{o.draft.main.name} — {o.draft.type}</option>)}</select></label><label className="block text-sm">{original?"Substituir fotografia":"Enviar foto da galeria"}<input className={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{void upload(e.target.files?.[0]);e.target.value="";}}/></label>{original&&<img src={original} alt="Fotografia original" className="max-h-72 w-full rounded-xl object-contain"/>}</fieldset></section>
+ <section className={panel}><h2 className="text-xl font-semibold">2. Escolha a edição</h2><fieldset disabled={busy} className="space-y-3"><label className="block text-sm">Ferramenta<select className={input} value={edit} onChange={e=>{setEdit(e.target.value as Edit);reset();}}>{edits.map(t=><option key={t}>{t}</option>)}</select></label>{needsProvider(edit)&&<><label className="block text-sm">Estilo do cenário<select className={input} value={style} onChange={e=>{setStyle(e.target.value);reset();}}>{styles.map(t=><option key={t}>{t}</option>)}</select></label><label className="block text-sm">Descreva o cenário desejado<textarea className={input} value={description} onChange={e=>{setDescription(e.target.value);reset();}} placeholder="Ex.: mesa clara, luz suave e flores delicadas"/></label>{!provider&&<AppNotice error message="Esta edição precisa de um serviço de IA conectado. Nenhuma imagem será simulada."/>}</>}
+ <label className="block text-sm">Formato de divulgação<select className={input} value={format} onChange={e=>{setFormat(Number(e.target.value));reset();}}>{formats.map((f,i)=><option key={f.name} value={i}>{f.name} — {f.width} × {f.height} px</option>)}</select></label>
+ {edit===edits[6]&&<div className="space-y-3">{([["name","Nome do produto"],["headline","Chamada promocional"],["price","Preço"],["terms","Condições da oferta"]] as const).map(([k,label])=><label key={k} className="block text-sm">{label} (opcional)<textarea rows={k==="terms"?3:1} className={input} value={banner[k]} onChange={e=>{setBanner(b=>({...b,[k]:e.target.value}));reset();}}/></label>)}<label className="block text-sm">Logotipo (opcional)<input className={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{void upload(e.target.files?.[0],true);e.target.value="";}}/></label>{banner.logo&&<div><img src={banner.logo} alt="Logotipo" className="h-16 object-contain"/><button className={secondary} onClick={()=>{setBanner(b=>({...b,logo:""}));reset();}}>Remover logotipo</button></div>}</div>}</fieldset>
+ <p className="text-xs">A edição local mantém a fotografia original, sem recortes ou deformações. Iluminação e nitidez aplicam ajustes suaves aos pixels.</p><button className={primary} disabled={busy||!original||(needsProvider(edit)&&!provider)} onClick={()=>generate()}>{busy?"Processando…":"Editar imagem"}</button><AppNotice message={notice} error={error}/></section>
+ <section className={panel}><h2 className="text-xl font-semibold">3. Compare e divulgue</h2>{result?<><div className="grid gap-3 sm:grid-cols-2"><div><p className="text-sm">Original</p><img src={original} alt="Original" className="w-full rounded-xl object-contain"/></div><div><p className="text-sm">Editada — {formats[format].width} × {formats[format].height} px</p><img src={result} alt="Resultado da edição" className="w-full rounded-xl object-contain"/></div></div><div className="flex flex-wrap gap-2"><button className={secondary} disabled={busy} onClick={()=>generate(true)}>Gerar outra versão</button><button className={primary} disabled={busy} onClick={()=>download(result,banner.name)}>Baixar imagem</button><button className={secondary} disabled={busy||!ready} onClick={save}>Salvar na galeria</button><button className={secondary} disabled={busy} onClick={()=>onMessage(seed())}>Criar mensagem de divulgação</button></div></>:<p className="text-sm">A imagem editada aparecerá aqui após o processamento.</p>}</section>
+ <section className={panel}><h2 className="text-xl font-semibold">4. Minha galeria</h2><p className="text-xs">Imagens salvas neste navegador.</p>{!gallery.length&&<p className="text-sm">Nenhuma imagem salva.</p>}<div className="grid gap-4 sm:grid-cols-2">{gallery.map(g=><article key={g.id} className="space-y-2 rounded-xl border border-[#F5DFE5] p-3"><img src={g.image} alt={g.name} className="h-48 w-full object-contain"/><p className="font-medium">{g.name}</p><p className="text-xs">{g.format}</p><div className="flex flex-wrap gap-2"><button className={secondary} onClick={()=>download(g.image,g.name)}>Baixar</button><button className={secondary} onClick={()=>onMessage(g.seed)}>Criar mensagem</button><button className={secondary} onClick={()=>setPending({title:"Excluir imagem?",message:"A imagem será removida da galeria.",action:()=>{if(persist(gallery.filter(x=>x.id!==g.id)))success("Imagem excluída.");}})}>Excluir</button></div></article>)}</div></section><AppConfirm pending={pending} onClose={()=>setPending(null)}/></div>;
+}
