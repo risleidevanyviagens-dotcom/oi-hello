@@ -32,7 +32,10 @@ export function localCopy({brief:b,action,previous,variant}:CopyRequest):string{
  if(i<6&&(tone==="Persuasivo"||action==="persuasive"))hook="Conheça os detalhes de "+p+" antes de escolher.";
  if(i<6&&tone==="Promocional"&&i!==2)hook="Confira "+p+"!";
  const details=[clean(b.benefits),clean(b.terms),clean(b.extra)].filter(Boolean);
- const cta=ctas[i];
+ const goal=clean(b.goal).toLowerCase();
+ const cta=i<6&&/encomenda/.test(goal)?"Me chame para conversar sobre sua encomenda.":i<6&&/orçamento/.test(goal)?"Solicite seu orçamento por mensagem.":ctas[i];
+ 
+ if(action==="persuasive"&&i<6&&clean(b.benefits))hook="O que torna "+p+" especial? Confira os detalhes.";
  if(action==="shorten"&&previous.trim())return previous.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/^(Olá! Tudo bem\?|Oi! Tudo bem\?)\s*/,"")).filter(Boolean).join("\n");
  if(i===5)return ["Story 1 — "+hook,"Story 2 — "+(details[0]||"Conheça os detalhes do produto."),"Story 3 — "+[...details.slice(1),cta].join("\n")].join("\n\n");
  const prefix=i===4||i===2?"✨ ":"";
