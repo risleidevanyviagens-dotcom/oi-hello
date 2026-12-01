@@ -17,7 +17,7 @@ const empty:Banner={name:"",headline:"",price:"",terms:"",logo:""};
 const galleryKey="criarte-vendas-v1-gallery";
 function read<T,>(key:string):T[]{const data=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(data))throw Error("Dados inválidos");return data;}
 function download(src:string,name:string){const a=document.createElement("a");a.href=src;a.download=(name||"criarte-divulgacao").replace(/[^\p{L}\p{N}_-]+/gu,"-")+".png";a.click();}
-export function Studio({provider,onMessage,initialProduct}:{initialProduct?:string;provider?:ImageProvider;onMessage:(seed:MessageSeed)=>void}){
+export function Studio({provider,onMessage,initialProduct,campaign}:{campaign?:{name:string;date:string};initialProduct?:string;provider?:ImageProvider;onMessage:(seed:MessageSeed)=>void}){
  const [products,setProducts]=useState<Product[]>([]);
  const [offers,setOffers]=useState<SavedOffer[]>([]);
  const [gallery,setGallery]=useState<GalleryItem[]>([]);
@@ -36,7 +36,7 @@ export function Studio({provider,onMessage,initialProduct}:{initialProduct?:stri
  const [notice,setNotice]=useState("");
  const [error,setError]=useState(false);
  const [pending,setPending]=useState<Confirmation|null>(null);
- useEffect(()=>{try{const ps=read<Product>("criarte-vendas-v1-products");setProducts(ps);const p=ps.find(x=>x.id===initialProduct);if(p){setProductId(p.id);setOriginal(p.photo||"");setBanner({...empty,name:p.name,price:p.price?brl(Number(p.price)):"",terms:p.deadline?"Prazo: "+p.deadline:""});}setOffers(read<SavedOffer>("criarte-vendas-v1-offers"));setGallery(read<GalleryItem>(galleryKey));setReady(true);}catch{fail("Não foi possível carregar os dados locais.");}},[]);
+ useEffect(()=>{try{const ps=read<Product>("criarte-vendas-v1-products");setProducts(ps);const p=ps.find(x=>x.id===initialProduct);if(p){setProductId(p.id);setOriginal(p.photo||"");setBanner({...empty,headline:campaign?.name||"",name:p.name,price:p.price?brl(Number(p.price)):"",terms:p.deadline?"Prazo: "+p.deadline:""});}if(campaign){setEdit(edits[6]);if(!p)setBanner({...empty,headline:campaign.name});}setOffers(read<SavedOffer>("criarte-vendas-v1-offers"));setGallery(read<GalleryItem>(galleryKey));setReady(true);}catch{fail("Não foi possível carregar os dados locais.");}},[]);
  function fail(message:string){setError(true);setNotice(message);}
  function success(message:string){setError(false);setNotice(message);}
  function reset(){setResult("");setVariant(0);setNotice("");}
