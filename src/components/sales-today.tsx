@@ -13,7 +13,7 @@ const input="mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-ba
 const primary="rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
 const secondary="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
 function read<T,>(k:string):T[]{const x=JSON.parse(localStorage.getItem(k)||"[]");if(!Array.isArray(x))throw Error("Dados inválidos");return x;}
-export function SalesToday({provider,onShortcut}:{provider?:SalesProvider;onShortcut:(page:SalesShortcut,product?:SalesProduct,brief?:SalesBrief)=>void}){
+export function SalesToday({provider,onShortcut,campaign}:{campaign?:{goal:string;date:string;productIds:string[]};provider?:SalesProvider;onShortcut:(page:SalesShortcut,product?:SalesProduct,brief?:SalesBrief)=>void}){
  const [catalog,setCatalog]=useState<SalesProduct[]>([]);
  const [b,setB]=useState<SalesBrief>(initial);
  const [current,setCurrent]=useState<Saved|null>(null);
@@ -25,7 +25,7 @@ export function SalesToday({provider,onShortcut}:{provider?:SalesProvider;onShor
  const [notice,setNotice]=useState("");
  const [error,setError]=useState(false);
  const [pending,setPending]=useState<Confirmation|null>(null);
- useEffect(()=>{try{setCatalog(read<SalesProduct>("criarte-vendas-v1-products"));const list=read<Saved>(key);setSaved(list);if(list[0]){setCurrent(list[0]);setB(list[0].brief);}setReady(true);}catch{fail("Não foi possível carregar os dados.");}},[]);
+ useEffect(()=>{try{const ps=read<SalesProduct>("criarte-vendas-v1-products");setCatalog(ps);const list=read<Saved>(key);setSaved(list);if(campaign){setB({...initial,goal:campaign.goal,deadline:campaign.date,products:ps.filter(p=>campaign.productIds.includes(p.id))});}else if(list[0]){setCurrent(list[0]);setB(list[0].brief);}setReady(true);}catch{fail("Não foi possível carregar os dados.");}},[]);
  function fail(s:string){setError(true);setNotice(s);}
  function ok(s:string){setError(false);setNotice(s);}
  function change<K extends keyof SalesBrief>(k:K,v:SalesBrief[K]){setB(old=>({...old,[k]:v}));}
