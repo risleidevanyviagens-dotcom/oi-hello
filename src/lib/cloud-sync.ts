@@ -67,8 +67,10 @@ export async function hydrate(userId: string) {
   installWriteThrough();
   currentUser = null;
   setAsideUnownedData();
-  const { data, error } = await supabase.from("user_collections").select("collection,data");
+  const { data, error } = await supabase.from("user_collections").select("collection,data").eq("user_id",userId);
   if (error) throw error;
+  const {data:identity,error:identityError}=await supabase.auth.getUser();
+  if(identityError||identity.user?.id!==userId)throw Error("Sessão alterada durante a sincronização.");
   removeLocal();
   for (const row of data ?? []) if (collections.includes(row.collection as Collection)) rawSet(PREFIX + row.collection, JSON.stringify(row.data));
   rawSet(OWNER_KEY, userId);
@@ -91,11 +93,13 @@ export function dismissBackup() { rawSet(BACKUP_STATUS_KEY, "dismissed"); }
 
 /** Imports set-aside data into the account; collections already in the account are kept as they are. */
 export async function importBackup(userId: string) {
+  const {data:identity,error:identityError}=await supabase.auth.getUser();
+  if(identityError||identity.user?.id!==userId)throw Error("Sessão inválida.");
   const backup = pendingBackup();
   if (!backup) return { imported: 0, existing: 0 };
   const records = prepareMigration({ getItem: (k) => backup[k] ?? null });
   const byCollection = new Set(records.map((r) => r.collection));
-  const { data: existingRows, error } = await supabase.from("user_collections").select("collection");
+  const { data: existingRows, error } = await supabase.from("user_collections").select("collection").eq("user_id",userId);
   if (error) throw error;
   const existing = new Set((existingRows ?? []).map((r) => r.collection));
   const rows = [...byCollection].filter((c) => !existing.has(c)).map((c) => ({ user_id: userId, collection: c, data: JSON.parse(backup[PREFIX + c] ?? "null") }));
