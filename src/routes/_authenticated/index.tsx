@@ -1,20 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { PricingCalculator } from "../components/pricing-calculator";
-import { Offers } from "../components/offers";
-import { CommercialCalendar } from "../components/commercial-calendar";
-import type { Campaign } from "../lib/commercial-calendar";
-import { SalesToday } from "../components/sales-today";
-import { Studio } from "../components/studio";
-import { Messages } from "../components/messages";
-import type { MessageSeed } from "../lib/messages";
-import { calculateOffer,offerMessage } from "../lib/offers";
-import type { OfferSeed } from "../lib/offers";
-import { Account } from "../components/account";
-import { Registry } from "../components/registry";
+import { PricingCalculator } from "../../components/pricing-calculator";
+import { Offers } from "../../components/offers";
+import { CommercialCalendar } from "../../components/commercial-calendar";
+import type { Campaign } from "../../lib/commercial-calendar";
+import { SalesToday } from "../../components/sales-today";
+import { Studio } from "../../components/studio";
+import { Messages } from "../../components/messages";
+import type { MessageSeed } from "../../lib/messages";
+import { calculateOffer,offerMessage } from "../../lib/offers";
+import type { OfferSeed } from "../../lib/offers";
+import { Account } from "../../components/account";
+import { Registry } from "../../components/registry";
 import { Home, Package, Users, CalendarDays, UserRound, Sparkles, Camera, Tag, MessageCircle, Calculator, ArrowRight, ChevronLeft } from "lucide-react";
 
-export const Route = createFileRoute("/")({ component: Index, head: () => ({ meta: [{ title: "Criarte Vendas | Criarte com Propósito" }] }) });
+export const Route = createFileRoute("/_authenticated/")({ component: Index, head: () => ({ meta: [{ title: "Criarte Vendas | Criarte com Propósito" }] }) });
 
 const tools = [
   { title: "Preciso Vender Hoje", description: "Organize uma ação de vendas para hoje.", icon: Sparkles },

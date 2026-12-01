@@ -30,3 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - TypeScript: `noPropertyAccessFromIndexSignature`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` are off in tsconfig.json — existing local-storage records use `Record<string,string>` throughout; re-enable only after typing those records.
+- Data storage: every tool keeps reading/writing localStorage keys `criarte-vendas-v1-<collection>`; `src/lib/cloud-sync.ts` mirrors each write to `public.user_collections` (one jsonb row per user+collection, owner-only RLS) and hydrates the cache on sign-in — Cloud is the source of truth, localStorage is only a per-user cache cleared on sign-out.
+- Pre-account browser data is set aside in `criarte-vendas-local-backup` and imported only after the user confirms; existing account rows are never overwritten.
+- The app lives under `src/routes/_authenticated/` (ssr:false gate, sign-in at `/auth`).

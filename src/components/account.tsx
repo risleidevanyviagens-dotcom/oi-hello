@@ -2,6 +2,10 @@ import { useEffect,useState } from "react";
 import type { FormEvent } from "react";
 import { UserRound,Store,Palette,CreditCard,Settings } from "lucide-react";
 import { AppNotice } from "./app-confirm";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { signOutAndClear } from "../lib/cloud-sync";
 import { emptyProfile,readProfile,saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
 const panel="space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
@@ -26,7 +30,7 @@ export function Account(){
  function field(key:keyof Profile,label:string,placeholder="",type="text",multiline=false){return <label className="block space-y-1 text-sm font-medium"><span>{label}</span>{multiline?<textarea className={input} rows={3} value={draft[key]} placeholder={placeholder} onChange={e=>change(key,e.target.value)}/>:<input className={input} type={type} value={draft[key]} placeholder={placeholder} onChange={e=>change(key,e.target.value)}/>}</label>;}
  function image(key:"photo"|"logo",label:string){return <div className="space-y-2"><p className="text-sm font-medium">{label}</p><div className="flex flex-wrap items-center gap-3">{draft[key]?<img src={draft[key]} alt={label} className="h-20 w-20 rounded-xl border border-[#F5DFE5] object-contain"/>:<div className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#F5DFE5]"><UserRound/></div>}<label className="text-sm"><span className="block">Selecionar imagem</span><input className="max-w-full text-xs" type="file" accept="image/jpeg,image/png,image/webp" disabled={loadingImage} onChange={e=>{upload(key,e.target.files?.[0]);e.target.value="";}}/></label>{draft[key]&&<button type="button" className="text-sm underline" onClick={()=>change(key,"")}>Remover</button>}</div></div>;}
  return <div className="space-y-5">
- <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">Nesta versão, seu perfil é salvo somente neste navegador. A sincronização com sua conta será disponibilizada após a integração do banco de dados.</p>
+ <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho em que você entrar.</p>
  <form onSubmit={save} className="space-y-5">
  <section className={panel}><h2 className="flex items-center gap-2 text-lg font-semibold"><UserRound/> Dados pessoais</h2>{image("photo","Foto de perfil")}<div className="grid gap-4 sm:grid-cols-2">{field("name","Nome completo")}{field("email","E-mail","","email")}{field("whatsapp","WhatsApp","(00) 00000-0000","tel")}</div></section>
  <section className={panel}><h2 className="flex items-center gap-2 text-lg font-semibold"><Store/> Perfil do negócio</h2>{image("logo","Logotipo")}<div className="grid gap-4 sm:grid-cols-2">{field("business","Nome do ateliê")}{field("segment","Segmento de atuação","Ex.: Encadernação")}{field("products","Tipos de produtos comercializados","Ex.: Agendas, caixas", "text",true)}{field("audience","Perfil do público-alvo","Quem costuma comprar seus produtos?","text",true)}{field("instagram","Instagram comercial","@seuatelie")}{field("channels","Principais canais de vendas","Ex.: WhatsApp, Instagram")}{field("city","Cidade")}{field("state","Estado","Ex.: SP")}</div></section>
@@ -34,6 +38,21 @@ export function Account(){
  <button className={button+" w-full sm:w-auto"} disabled={!ready||loadingImage} type="submit">Salvar alterações</button><AppNotice message={notice} error={error}/>
  </form>
  <section className={panel}><h2 className="flex items-center gap-2 text-lg font-semibold"><CreditCard/> Minha assinatura</h2><p className="text-sm">A integração financeira ainda não está disponível.</p>{["Plano contratado","Status da assinatura","Data de renovação","Consumo de recursos de IA"].map(label=><div key={label} className="flex flex-wrap justify-between gap-2 border-b border-[#F5DFE5] pb-2 text-sm"><span>{label}</span><span>Não disponível</span></div>)}<button disabled className={button+" opacity-50"}>Gerenciar assinatura</button></section>
- <section className={panel}><h2 className="flex items-center gap-2 text-lg font-semibold"><Settings/> Configurações e suporte</h2><p className="text-sm">Edite seus dados pessoais e do negócio nos campos acima. Os recursos abaixo aguardam configuração.</p>{["Alterar senha","Central de ajuda","Termos de uso","Política de privacidade","Sair da conta"].map(label=><button key={label} disabled className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#F5DFE5] p-3 text-left text-sm opacity-70"><span>{label}</span><span>Em breve</span></button>)}</section>
+ <section className={panel}><h2 className="flex items-center gap-2 text-lg font-semibold"><Settings/> Configurações e suporte</h2><p className="text-sm">Edite seus dados pessoais e do negócio nos campos acima.</p><PasswordChange/>{["Central de ajuda","Termos de uso","Política de privacidade"].map(label=><button key={label} disabled className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#F5DFE5] p-3 text-left text-sm opacity-70"><span>{label}</span><span>Em breve</span></button>)}<SignOut/></section>
  </div>;
+}
+
+function PasswordChange(){
+ const [open,setOpen]=useState(false);const [current,setCurrent]=useState("");const [next,setNext]=useState("");const [notice,setNotice]=useState("");const [error,setError]=useState(false);
+ async function submit(e:FormEvent){e.preventDefault();if(next.length<8){setError(true);setNotice("A nova senha precisa ter pelo menos 8 caracteres.");return;}
+  const {error}=await supabase.auth.updateUser({password:next,current_password:current} as {password:string});
+  if(error){setError(true);setNotice("Não foi possível alterar a senha. Confira a senha atual. Se você entra com Google ou Lovable, use \"Esqueci minha senha\" na tela de entrada para criar uma.");return;}
+  setError(false);setNotice("Senha alterada com sucesso!");setCurrent("");setNext("");}
+ if(!open)return <button type="button" onClick={()=>setOpen(true)} className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#F5DFE5] p-3 text-left text-sm"><span>Alterar senha</span></button>;
+ return <form onSubmit={submit} className="space-y-3 rounded-xl border border-[#F5DFE5] p-3"><label className="block space-y-1 text-sm"><span>Senha atual</span><input className={input} type="password" value={current} onChange={e=>setCurrent(e.target.value)}/></label><label className="block space-y-1 text-sm"><span>Nova senha</span><input className={input} type="password" value={next} onChange={e=>setNext(e.target.value)}/></label><div className="flex flex-wrap gap-2"><button className={button}>Salvar nova senha</button><button type="button" className="text-sm underline" onClick={()=>{setOpen(false);setNotice("");}}>Cancelar</button></div><AppNotice message={notice} error={error}/></form>;
+}
+function SignOut(){
+ const navigate=useNavigate();const queryClient=useQueryClient();
+ async function out(){await queryClient.cancelQueries();queryClient.clear();await signOutAndClear();await supabase.auth.signOut();navigate({to:"/auth",replace:true});}
+ return <button type="button" onClick={()=>void out()} className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#C68C9D] p-3 text-left text-sm font-semibold text-[#895A68]"><span>Sair da conta</span></button>;
 }
