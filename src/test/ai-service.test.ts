@@ -13,6 +13,12 @@ describe("AI integration safety",()=>{
  expect((await executeAI("owner",request,"",infra)).status).toBe("denied");
  expect(infra.generate).not.toHaveBeenCalled();
  });
+ it("denies invalid requests and fails closed when reservation fails",async()=>{
+ const infra:AIInfrastructure={reserve:vi.fn(async()=>{throw Error("offline")}),generate:vi.fn(),complete:vi.fn(),markUncertain:vi.fn()};
+ expect((await executeAI("owner",request,"",infra)).status).toBe("unavailable");
+ expect((await executeAI("owner",{...request,owner:"other"},"",infra)).status).toBe("denied");
+ expect(infra.generate).not.toHaveBeenCalled();
+ });
  it("selects only requested products and excludes personal fields",()=>{
  const context=JSON.parse(buildContext({business:"Teste",email:"private@example.com"},[{id:"a",name:"Agenda",cost:"10"},{id:"b",name:"Caixa"}],["a"]));
  expect(context.business.email).toBeUndefined();expect(context.products).toEqual([{id:"a",name:"Agenda"}]);
