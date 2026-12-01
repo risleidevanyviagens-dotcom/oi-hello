@@ -1,0 +1,66 @@
+name: Criarte Vendas CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.10"
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+      - name: ESLint
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run lint
+      - name: TypeScript
+        id: types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bunx --no-install tsc --noEmit
+      - name: Automated tests
+        id: tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run test
+      - name: Production build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun run build
+      - name: Dependency security audit
+        id: audit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: bun audit
+      - name: Verification report
+        if: always()
+        env:
+          INSTALL: ${{ steps.install.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          TYPES: ${{ steps.types.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          AUDIT: ${{ steps.audit.outcome }}
+        run: |
+          {
+            echo '## Criarte Vendas — CI'
+            echo '| Check | Result |'
+            echo '|---|---|'
+            echo "| Dependencies | $INSTALL |"
+            echo "| ESLint | $LINT |"
+            echo "| TypeScript | $TYPES |"
+            echo "| Tests | $TESTS |"
+            echo "| Build | $BUILD |"
+            echo "| Security audit | $AUDIT |"
+            echo 'See individual step logs for errors. No production credentials or paid API calls are used.'
+          } >> "$GITHUB_STEP_SUMMARY"
