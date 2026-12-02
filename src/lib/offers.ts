@@ -124,3 +124,33 @@ export function offerMessage(d: OfferDraft, r: NonNullable<ReturnType<typeof cal
     .filter(Boolean)
     .join("\n\n");
 }
+
+export async function generateOfferAI(
+  draft: OfferDraft,
+  send: (data: import("./ai-contract").AIRequest) => Promise<import("./ai-contract").AIResponse>,
+  requestId: () => string = () => crypto.randomUUID(),
+): Promise<string> {
+  const result = calculateOffer(draft);
+  if (!result || !draft.main.name.trim()) throw Error("Preencha uma oferta válida.");
+  if (draft.available && qty(draft.available) === null)
+    throw Error("Informe uma quantidade disponível válida.");
+  const extra = draft.type === offerTypes[3] || draft.type === offerTypes[5];
+  const brief = JSON.stringify({
+    type: draft.type,
+    terms: offerMessage(draft, result),
+    profit: result.profit,
+    margin: result.margin,
+    task: "Sugira divulgação e estratégia sem modificar os valores ou expor custos internos.",
+  });
+  if (brief.length > 12000) throw Error("Reduza as condições da oferta.");
+  const response = await send({
+    operation: "offers",
+    requestId: requestId(),
+    productIds: [...new Set([draft.main.id, extra ? draft.extra.id : ""].filter(Boolean))],
+    brief,
+  });
+  if (response.status !== "ok") throw Error(response.message);
+  if (response.result.kind !== "text" || !response.result.text.trim())
+    throw Error("A IA não retornou uma sugestão válida.");
+  return response.result.text.trim();
+}
