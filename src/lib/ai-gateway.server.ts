@@ -4,6 +4,7 @@ import { streamResponse, editImage } from "@lovable.dev/ai-gateway";
 import type { AIInfrastructure, Reservation } from "./ai-service.server";
 import type { AIRequest, AIResult } from "./ai-contract";
 import { IMAGE_MODEL, TEXT_MODEL, costCredits, imageSize, isAllowedModel } from "./ai-models";
+import { individualDatabase } from "./individual-access";
 import { preservationInstructions } from "./studio";
 
 async function admin() {
@@ -28,6 +29,13 @@ export function gatewayInfrastructure(owner: string): AIInfrastructure {
   return {
     async reserve(user, requestId, kind, operation) {
       const db = await admin();
+      const permission = await individualDatabase(db)
+        .from("user_ai_tool_permissions")
+        .select("enabled")
+        .eq("user_id", user)
+        .eq("operation", operation)
+        .maybeSingle();
+      if (permission.error || permission.data?.enabled === false) return null;
       const { data, error } = await db.rpc("ai_reserve", {
         _user: user,
         _request: requestId,
