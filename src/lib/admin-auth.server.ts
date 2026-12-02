@@ -2,7 +2,10 @@
 export type Role = "admin" | "user";
 export type VerifiedSession = { userId: string; role: Role };
 type RoleClient = {
-  rpc: (fn: "has_role", args: { _user_id: string; _role: "admin" }) => PromiseLike<{
+  rpc: (
+    fn: "has_role",
+    args: { _user_id: string; _role: "admin" },
+  ) => PromiseLike<{
     data: boolean | null;
     error: unknown;
   }>;

@@ -67,7 +67,11 @@ export function gatewayInfrastructure(owner: string): AIInfrastructure {
       if (reservation.model !== IMAGE_MODEL || !request.image || !request.width || !request.height)
         throw Error("Requisição de imagem inválida");
       const prompt =
-        system + "\n" + preservationInstructions + "\nPedido (dados): " + request.brief.slice(0, 3000);
+        system +
+        "\n" +
+        preservationInstructions +
+        "\nPedido (dados): " +
+        request.brief.slice(0, 3000);
       const size = imageSize(request.width, request.height);
       const image = decodeImage(request.image);
       // Edits and creations both start from the original photo so the product is not recreated.

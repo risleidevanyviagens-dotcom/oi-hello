@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { contentTypes, tones, initialBrief, localCopy, createAICopyProvider } from "../lib/messages";
+import {
+  contentTypes,
+  tones,
+  initialBrief,
+  localCopy,
+  createAICopyProvider,
+} from "../lib/messages";
 describe("Modelos de mensagens", () => {
   const brief = {
     ...initialBrief,
