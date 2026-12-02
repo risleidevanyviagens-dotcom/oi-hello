@@ -127,7 +127,7 @@ export function AdminPanel() {
   useEffect(() => {
     void load();
   }, []);
-  async function change(command: Parameters<typeof manageAdmin>[0]["data"]) {
+  async function change(command: NonNullable<Parameters<typeof manageAdmin>[0]>["data"]) {
     setBusy(true);
     setNotice("");
     try {
