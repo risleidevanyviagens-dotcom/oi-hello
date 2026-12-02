@@ -402,8 +402,8 @@ export function Studio({
                 <img src={mask} alt="Máscara do produto" className="max-h-48 object-contain" />
               )}
               <p className="text-xs">
-                Branco preserva o produto; preto remove o fundo. Confira toda a silhueta.
-                A segmentação automática ainda não está disponível.
+                Branco preserva o produto; preto remove o fundo. Confira toda a silhueta. A
+                segmentação automática ainda não está disponível.
               </p>
             </>
           )}
