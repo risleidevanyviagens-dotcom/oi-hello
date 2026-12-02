@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { requestAI } from "../lib/ai-api";
 import { AppNotice } from "./app-confirm";
 import {
   occasions,
@@ -7,6 +8,7 @@ import {
   newCampaign,
   tasks,
   validCampaign,
+  generateCalendarAI,
 } from "../lib/commercial-calendar";
 import type {
   Campaign,
@@ -82,7 +84,7 @@ export function CommercialCalendar({
       saved.find((x) => x.occasion.id === o.id && x.occasion.date === o.date) || newCampaign(o);
     setC(next);
     setActiveProduct(next.productIds[0] || "");
-    setAdvice(null);
+    setAdvice(next.advice || null);
     setNotice("");
   }
   function save() {
@@ -94,7 +96,7 @@ export function CommercialCalendar({
     }
     try {
       const next = [
-        c,
+        { ...c, advice: advice || undefined },
         ...saved.filter(
           (x) => x.occasion.id !== c.occasion.id || x.occasion.date !== c.occasion.date,
         ),
@@ -111,19 +113,23 @@ export function CommercialCalendar({
     }
   }
   async function suggest() {
-    if (!provider || !c) return;
+    if (!c || busy || !ready) return;
     setBusy(true);
+    setNotice("");
+    setError(false);
     try {
       setAdvice(
-        await provider({
-          occasion: c.occasion,
-          products: catalog.filter((p) => c.productIds.includes(p.id)),
-          segment,
-        }),
+        provider
+          ? await provider({
+              occasion: c.occasion,
+              products: catalog.filter((p) => c.productIds.includes(p.id)),
+              segment,
+            })
+          : await generateCalendarAI(c, catalog, segment, today, (data) => requestAI({ data })),
       );
-    } catch {
+    } catch (cause) {
       setError(true);
-      setNotice("Não foi possível obter sugestões da IA.");
+      setNotice(cause instanceof Error ? cause.message : "Não foi possível obter sugestões da IA.");
     } finally {
       setBusy(false);
     }
@@ -151,6 +157,7 @@ export function CommercialCalendar({
                   <button
                     key={o.id}
                     className="mt-2 block w-full rounded-lg bg-[#F5DFE5] p-2 text-left text-sm"
+                    disabled={busy}
                     onClick={() => open(o)}
                   >
                     {fmt(o.date).slice(0, 5)} — {o.name}
@@ -200,17 +207,22 @@ export function CommercialCalendar({
               <input
                 className={input}
                 value={segment}
-                onChange={(e) => setSegment(e.target.value)}
+                disabled={busy}
+                onChange={(e) => {
+                  setAdvice(null);
+                  setSegment(e.target.value);
+                }}
                 placeholder="Ex.: papelaria personalizada"
               />
             </label>
-            {provider ? (
-              <button className={button} disabled={busy} onClick={suggest}>
-                Personalizar com IA
-              </button>
-            ) : (
-              <p className="text-xs">Personalização por IA aguarda integração.</p>
-            )}
+            <p className="text-xs">
+              Selecione os produtos e ajuste os prazos abaixo antes de personalizar. A geração
+              depende da autorização e dos limites da conta.
+            </p>
+            <button className={button} disabled={busy || !ready} onClick={suggest}>
+              {busy ? "Preparando campanha..." : "Personalizar com IA"}
+            </button>
+            <AppNotice message={notice} error={error} />
           </section>
           <section className={panel}>
             <h2 className="text-xl font-semibold">Planejamento da campanha</h2>
@@ -219,11 +231,13 @@ export function CommercialCalendar({
               <label key={p.id} className="flex gap-2">
                 <input
                   type="checkbox"
+                  disabled={busy}
                   checked={c.productIds.includes(p.id)}
                   onChange={() => {
                     const ids = c.productIds.includes(p.id)
                       ? c.productIds.filter((id) => id !== p.id)
                       : [...c.productIds, p.id];
+                    setAdvice(null);
                     setC({ ...c, productIds: ids });
                     setActiveProduct(ids[0] || "");
                   }}
@@ -240,7 +254,11 @@ export function CommercialCalendar({
                 min="0.01"
                 step="0.01"
                 value={c.goal}
-                onChange={(e) => setC({ ...c, goal: e.target.value })}
+                disabled={busy}
+                onChange={(e) => {
+                  setAdvice(null);
+                  setC({ ...c, goal: e.target.value });
+                }}
               />
             </label>
             <label className="block text-sm">
@@ -249,7 +267,11 @@ export function CommercialCalendar({
                 className={input}
                 type="date"
                 value={c.production}
-                onChange={(e) => setC({ ...c, production: e.target.value })}
+                disabled={busy}
+                onChange={(e) => {
+                  setAdvice(null);
+                  setC({ ...c, production: e.target.value });
+                }}
               />
             </label>
             <label className="block text-sm">
@@ -258,7 +280,11 @@ export function CommercialCalendar({
                 className={input}
                 type="date"
                 value={c.promotion}
-                onChange={(e) => setC({ ...c, promotion: e.target.value })}
+                disabled={busy}
+                onChange={(e) => {
+                  setAdvice(null);
+                  setC({ ...c, promotion: e.target.value });
+                }}
               />
             </label>
             <p className="font-semibold">
@@ -333,6 +359,7 @@ export function CommercialCalendar({
           <button
             key={s.occasion.id + s.occasion.date}
             className={button + " block w-full text-left"}
+            disabled={busy}
             onClick={() => {
               setYear(Number(s.occasion.date.slice(0, 4)));
               open(s.occasion);
