@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getAdminData, manageAdmin } from "../lib/admin-management";
+import { getAdminData, getAdminHistory, manageAdmin } from "../lib/admin-management";
 import { allowedModels } from "../lib/ai-models";
 import type { ModelKind } from "../lib/ai-contract";
 const modelLabels = {
@@ -388,13 +388,7 @@ export function AdminPanel() {
                   })}
                 </fieldset>
               )}
-              <h3>Últimas 100 operações (não representa o total mensal)</h3>
-              {data.operations.map((o) => (
-                <p key={o.id}>
-                  {o.date} — {o.user} — {o.operation} — {o.status} — créditos reais:{" "}
-                  {o.actual ?? "Não confirmado"}; estimados: {o.estimated}
-                </p>
-              ))}
+              {tab === 5 && <ConsumptionHistory />}
             </>
           )}
         </section>
@@ -433,5 +427,59 @@ export function AdminPanel() {
         </div>
       </section>
     </main>
+  );
+}
+
+function ConsumptionHistory() {
+  const [page, setPage] = useState(0);
+  const [history, setHistory] = useState<Awaited<ReturnType<typeof getAdminHistory>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setHistory(null);
+    setFailed(false);
+    void getAdminHistory({ data: { page } })
+      .then((result) => {
+        if (active) setHistory(result);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page]);
+  return (
+    <section className="space-y-2">
+      <h3 className="font-semibold">Histórico de consumo de IA</h3>
+      {failed && <p role="alert">Não foi possível consultar o histórico.</p>}
+      {!history && !failed && <p>Carregando histórico...</p>}
+      {history && (
+        <>
+          <p>Total de operações registradas: {history.count}</p>
+          {history.rows.map((o) => (
+            <div key={o.id} className="rounded-xl border border-[#F5DFE5] p-2 text-sm">
+              <p>
+                {o.created_at} — {o.user_id}
+              </p>
+              <p>
+                {o.operation} — {o.model} — {o.status}
+              </p>
+              <p>
+                Créditos estimados: {o.estimated_credits}; reais:{" "}
+                {o.actual_credits ?? "Não confirmado"}
+              </p>
+            </div>
+          ))}
+          <p>Página {page + 1}</p>
+          <button disabled={page === 0} onClick={() => setPage(page - 1)}>
+            Anterior
+          </button>{" "}
+          <button disabled={(page + 1) * 50 >= history.count} onClick={() => setPage(page + 1)}>
+            Próxima
+          </button>
+        </>
+      )}
+    </section>
   );
 }
