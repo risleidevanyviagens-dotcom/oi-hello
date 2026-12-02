@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { getAIAsset, requestAI } from "../lib/ai-api";
+import { createStudioAIProvider } from "../lib/studio";
 import { AppNotice, AppConfirm } from "./app-confirm";
 import type { Confirmation } from "./app-confirm";
 import { edits, styles, formats, needsProvider, readPhoto, renderStudio } from "../lib/studio";
@@ -43,6 +45,8 @@ export function Studio({
   const [productId, setProductId] = useState("");
   const [offerId, setOfferId] = useState("");
   const [original, setOriginal] = useState("");
+  const [mask, setMask] = useState("");
+  const [aiBackground, setAiBackground] = useState(false);
   const [result, setResult] = useState("");
   const [edit, setEdit] = useState<Edit>(edits[2]);
   const [style, setStyle] = useState<string>(styles[0]);
@@ -97,6 +101,7 @@ export function Studio({
   }
   function chooseProduct(id: string) {
     const p = products.find((x) => x.id === id);
+    setMask("");
     setProductId(id);
     setOfferId("");
     setOriginal(p?.photo || "");
@@ -121,6 +126,7 @@ export function Studio({
       return;
     }
     const p = products.find((x) => x.id === o.draft.main.id);
+    setMask("");
     setOfferId(id);
     setProductId(o.draft.main.id);
     setOriginal(o.draft.main.photo || p?.photo || "");
@@ -152,7 +158,10 @@ export function Studio({
     try {
       const src = await readPhoto(file);
       if (logo) setBanner((b) => ({ ...b, logo: src }));
-      else setOriginal(src);
+      else {
+        setOriginal(src);
+        setMask("");
+      }
       reset();
     } catch (e) {
       fail(e instanceof Error ? e.message : "Não foi possível abrir a foto.");
@@ -168,9 +177,36 @@ export function Studio({
       const next = another ? variant + 1 : variant;
       const f = formats[format];
       const image = await renderStudio(
-        { original, edit, style, description, width: f.width, height: f.height, variant: next },
+        {
+          original,
+          edit,
+          style,
+          description,
+          width: f.width,
+          height: f.height,
+          variant: next,
+          mask,
+          aiBackground: edit === edits[6] && aiBackground,
+        },
         banner,
-        provider,
+        provider ??
+          createStudioAIProvider(
+            (data) => requestAI({ data }),
+            async (assetId) => {
+              const { url } = await getAIAsset({ data: { assetId } });
+              if (!url) throw Error("Não foi possível acessar o fundo.");
+              const response = await fetch(url);
+              if (!response.ok) throw Error("Não foi possível carregar o fundo.");
+              const blob = await response.blob();
+              return new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result));
+                reader.onerror = () => reject(Error("Não foi possível ler o fundo."));
+                reader.readAsDataURL(blob);
+              });
+            },
+            productId,
+          ),
       );
       setResult(image);
       setVariant(next);
@@ -228,7 +264,7 @@ export function Studio({
         message={
           provider
             ? "Serviço de edição conectado."
-            : "Edição local disponível. Remoção de fundo e cenários com IA aguardam integração externa."
+            : "Edição local disponível. Fundos com IA dependem de autorização e máscara revisada."
         }
       />
       <section className={panel}>
@@ -299,7 +335,20 @@ export function Studio({
               ))}
             </select>
           </label>
-          {needsProvider(edit) && (
+          {edit === edits[6] && (
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={aiBackground}
+                onChange={(e) => {
+                  setAiBackground(e.target.checked);
+                  reset();
+                }}
+              />
+              Usar fundo personalizado com IA
+            </label>
+          )}
+          {(needsProvider(edit) || (edit === edits[6] && aiBackground)) && (
             <>
               <label className="block text-sm">
                 Estilo do cenário
@@ -328,12 +377,34 @@ export function Studio({
                   placeholder="Ex.: mesa clara, luz suave e flores delicadas"
                 />
               </label>
-              {!provider && (
-                <AppNotice
-                  error
-                  message="Esta edição precisa de um serviço de IA conectado. Nenhuma imagem será simulada."
+              <label className="block text-sm">
+                Máscara revisada (PNG preto e branco, mesmas dimensões da foto)
+                <input
+                  className={input}
+                  type="file"
+                  accept="image/png"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setBusy(true);
+                    try {
+                      setMask(await readPhoto(file));
+                      reset();
+                    } catch (cause) {
+                      fail(cause instanceof Error ? cause.message : "Máscara inválida.");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
                 />
+              </label>
+              {mask && (
+                <img src={mask} alt="Máscara do produto" className="max-h-48 object-contain" />
               )}
+              <p className="text-xs">
+                Branco preserva o produto; preto remove o fundo. Confira toda a silhueta.
+                A segmentação automática ainda não está disponível.
+              </p>
             </>
           )}
           <label className="block text-sm">
@@ -411,7 +482,11 @@ export function Studio({
         </p>
         <button
           className={primary}
-          disabled={busy || !original || (needsProvider(edit) && !provider)}
+          disabled={
+            busy ||
+            !original ||
+            ((needsProvider(edit) || (edit === edits[6] && aiBackground)) && !mask)
+          }
           onClick={() => generate()}
         >
           {busy ? "Processando…" : "Editar imagem"}
