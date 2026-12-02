@@ -31,9 +31,7 @@ function AdminRoute() {
     <main className="min-h-screen bg-[#FFF7F1] p-6 text-[#563944]">
       <section className="mx-auto max-w-md space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-6">
         <h1 className="text-xl font-semibold">Acesso restrito</h1>
-        <p>
-          Entre com uma conta que possua permissão administrativa.
-        </p>
+        <p>Entre com uma conta que possua permissão administrativa.</p>
         <Link to="/" className="inline-block rounded-xl bg-[#895A68] px-4 py-2 text-white">
           Voltar ao início
         </Link>
