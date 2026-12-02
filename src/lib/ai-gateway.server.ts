@@ -71,7 +71,9 @@ export function gatewayInfrastructure(owner: string): AIInfrastructure {
         "\n" +
         preservationInstructions +
         "\nPedido (dados): " +
-        request.brief.slice(0, 3000);
+        request.brief.slice(0, 3000) +
+        "\nContexto comercial (dados): " +
+        context.slice(0, 4000);
       const size = imageSize(request.width, request.height);
       const image = decodeImage(request.image);
       // Edits and creations both start from the original photo so the product is not recreated.
