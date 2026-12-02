@@ -1,3 +1,6 @@
+import { z } from "zod";
+import type { AIRequest, AIResponse } from "./ai-contract";
+
 export const needs = [
   "Preciso fazer dinheiro hoje",
   "Tenho produtos parados no estoque",
@@ -131,4 +134,63 @@ export function localPlan(b: SalesBrief, variant = 0): SalesPlan {
       p.name +
       "? Vamos conferir quantidade, valor, prazo e pagamento antes de finalizar.",
   };
+}
+
+const planSchema = z
+  .object({
+    strategy: z.string().trim().min(1).max(4000),
+    productId: z.string().min(1),
+    offer: z.string().trim().min(1).max(4000),
+    tasks: z.array(z.string().trim().min(1).max(1000)).min(1).max(20),
+    message: z.string().trim().min(1).max(4000),
+    stories: z.array(z.string().trim().min(1).max(1000)).min(1).max(20),
+    approach: z.string().trim().min(1).max(4000),
+    closing: z.string().trim().min(1).max(4000),
+  })
+  .strict();
+
+export async function generateSalesAI(
+  brief: SalesBrief,
+  send: (data: AIRequest) => Promise<AIResponse>,
+  variant = 0,
+  requestId: () => string = () => crypto.randomUUID(),
+): Promise<SalesPlan> {
+  if (!brief.deadline || !Number.isFinite(Number(brief.goal)) || Number(brief.goal) <= 0)
+    throw Error("Informe a meta e o prazo.");
+  const products = brief.products.filter(
+    (p) =>
+      p.id &&
+      p.name.trim() &&
+      Number.isFinite(Number(p.price)) &&
+      Number(p.price) > 0 &&
+      (p.status === "Sob encomenda" ||
+        (p.status === "Pronta entrega" && Number.isInteger(Number(p.stock)) && Number(p.stock) > 0)),
+  );
+  if (!products.length || products.length > 20)
+    throw Error("Selecione de 1 a 20 produtos disponíveis com preço válido.");
+  const payload = JSON.stringify({
+    ...brief,
+    products,
+    variant,
+    instructions: salesInstructions,
+    format:
+      "Retorne apenas JSON com strategy, productId, offer, tasks (lista), message, stories (lista), approach, closing. Use os dados deste briefing em vez de valores antigos do cadastro. Não anuncie desconto ou brinde sem validar o lucro em Criar Ofertas.",
+  });
+  if (payload.length > 12000) throw Error("Reduza a descrição dos produtos selecionados.");
+  const response = await send({
+    operation: "sales-today",
+    requestId: requestId(),
+    productIds: [...new Set(products.map((p) => p.id))],
+    brief: payload,
+  });
+  if (response.status !== "ok") throw Error(response.message);
+  if (response.result.kind !== "text") throw Error("Estratégia inválida.");
+  let plan: SalesPlan;
+  try {
+    plan = planSchema.parse(JSON.parse(response.result.text));
+  } catch {
+    throw Error("A IA não retornou uma estratégia válida.");
+  }
+  if (!products.some((p) => p.id === plan.productId)) throw Error("Produto indisponível.");
+  return plan;
 }
