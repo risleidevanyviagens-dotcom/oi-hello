@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import { getAdminData, manageAdmin } from "../lib/admin-management";
+import { allowedModels } from "../lib/ai-models";
+import type { ModelKind } from "../lib/ai-contract";
+const modelLabels = {
+  text: "Geração de textos",
+  imageCreate: "Criação de imagens",
+  imageEdit: "Edição de imagens",
+} as const;
 const sections = [
   {
     name: "Visão geral",
@@ -103,6 +110,7 @@ const sections = [
 ];
 export function AdminPanel() {
   const [tab, setTab] = useState(0);
+  const [selectedModels, setSelectedModels] = useState<Partial<Record<ModelKind, string>>>({});
   const section = sections[tab];
   const [data, setData] = useState<Awaited<ReturnType<typeof getAdminData>> | null>(null);
   const [notice, setNotice] = useState("");
@@ -330,6 +338,45 @@ export function AdminPanel() {
                   {m.kind}: {m.model} — {m.enabled ? "Configurado como ativo" : "Desativado"}
                 </p>
               ))}
+              {tab === 5 && (
+                <fieldset disabled={busy} className="grid gap-2">
+                  <legend>Seleção de modelos de IA</legend>
+                  {(Object.keys(modelLabels) as ModelKind[]).map((kind) => {
+                    const model =
+                      selectedModels[kind] ?? data.models.find((m) => m.kind === kind)?.model ?? "";
+                    return (
+                      <div key={kind} className="grid gap-2">
+                        <label htmlFor={`model-${kind}`}>{modelLabels[kind]}</label>
+                        <select
+                          id={`model-${kind}`}
+                          className={field}
+                          value={model}
+                          onChange={(e) =>
+                            setSelectedModels((previous) => ({
+                              ...previous,
+                              [kind]: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="">Selecione um modelo permitido</option>
+                          {allowedModels[kind].map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          className={action}
+                          disabled={!allowedModels[kind].includes(model)}
+                          onClick={() => change({ action: "model", kind, model })}
+                        >
+                          Salvar modelo (sem ativar IA)
+                        </button>
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              )}
               <h3>Últimas 100 operações (não representa o total mensal)</h3>
               {data.operations.map((o) => (
                 <p key={o.id}>
