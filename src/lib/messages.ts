@@ -136,3 +136,31 @@ export function localCopy({ brief: b, action, previous, variant }: CopyRequest):
     .filter(Boolean)
     .join("\n\n");
 }
+
+/** Adapter for the authenticated AI endpoint; no automatic retry or simulated AI output. */
+export function createAICopyProvider(
+  send: (data: import("./ai-contract").AIRequest) => Promise<import("./ai-contract").AIResponse>,
+  requestId: () => string = () => crypto.randomUUID(),
+): CopyProvider {
+  return async ({ brief, action, previous, variant }) => {
+    const { productId, clientContext, ...fields } = brief;
+    const payload = JSON.stringify({
+      ...fields,
+      clientContext,
+      action,
+      previous: action === "generate" ? "" : previous,
+      variant,
+    });
+    if (payload.length > 12000) throw Error("Reduza o tamanho das informações da mensagem.");
+    const response = await send({
+      operation: "messages",
+      requestId: requestId(),
+      productIds: productId ? [productId] : [],
+      brief: payload,
+    });
+    if (response.status !== "ok") throw Error(response.message);
+    if (response.result.kind !== "text" || !response.result.text.trim())
+      throw Error("A IA não retornou uma mensagem válida.");
+    return response.result.text.trim();
+  };
+}
