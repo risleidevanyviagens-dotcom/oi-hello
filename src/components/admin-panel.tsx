@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getAdminData, manageAdmin } from "../lib/admin-management";
 const sections = [
   {
     name: "Visão geral",
@@ -103,12 +104,50 @@ const sections = [
 export function AdminPanel() {
   const [tab, setTab] = useState(0);
   const section = sections[tab];
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAdminData>> | null>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [id, setId] = useState("");
+  const [name, setName] = useState("");
+  const [texts, setTexts] = useState("0");
+  const [images, setImages] = useState("0");
+  const [enabled, setEnabled] = useState(false);
+  const [user, setUser] = useState("");
+  const [plan, setPlan] = useState("");
+  const [end, setEnd] = useState("");
+  async function load() {
+    try {
+      setData(await getAdminData());
+    } catch {
+      setData(null);
+      setNotice("Não foi possível consultar os dados administrativos.");
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+  async function change(command: Parameters<typeof manageAdmin>[0]["data"]) {
+    setBusy(true);
+    setNotice("");
+    try {
+      await manageAdmin({ data: command });
+      await load();
+      setNotice("Alteração enviada ao servidor.");
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "Alteração não realizada.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const field = "rounded-xl border border-[#C68C9D] bg-white p-2";
+  const action = "rounded-xl bg-[#895A68] px-4 py-2 text-white disabled:opacity-50";
   return (
     <main className="mx-auto min-h-screen max-w-6xl space-y-5 bg-[#FFF7F1] p-5 text-[#563944]">
       <header>
         <p className="text-sm text-[#895A68]">Criarte Vendas · Administração</p>
         <h1 className="text-3xl font-semibold">Painel Administrativo</h1>
-        <p className="mt-2 text-sm">Estrutura inicial. Nenhum dado operacional está conectado.</p>
+        <p className="mt-2 text-sm">Dados administrativos disponíveis no servidor.</p>
       </header>
       <nav aria-label="Seções administrativas" className="flex flex-wrap gap-2">
         {sections.map((s, i) => (
@@ -125,10 +164,78 @@ export function AdminPanel() {
           </button>
         ))}
       </nav>
+      <p role="status">{notice}</p>
+      {data && (
+        <section className="space-y-4 rounded-2xl bg-white p-4">
+          {tab === 0 && (
+            <p>Usuárias na primeira página: {data.users.length} (até 100).</p>
+          )}
+          {tab === 1 && (
+            <>
+              <input
+                className={field}
+                placeholder="Buscar e-mail ou ID"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {data.users.filter((u) => (u.email + u.id).toLowerCase().includes(search.toLowerCase())).map((u) => (
+                <p key={u.id}>{u.email || u.id} — {data.assignments.find((a) => a.user_id === u.id)?.status || "Sem plano de IA"}</p>
+              ))}
+            </>
+          )}
+          {tab === 2 && (
+            <fieldset disabled={busy} className="grid gap-2">
+              <legend>Planos de consumo de IA</legend>
+              {data.plans.map((p) => (
+                <button key={p.id} className={field} onClick={() => {
+                  setId(p.id);
+                  setName(p.name);
+                  setTexts(String(p.text_limit));
+                  setImages(String(p.image_limit));
+                  setEnabled(p.enabled);
+                }}>{p.name} — {p.text_limit} textos / {p.image_limit} imagens</button>
+              ))}
+              <label>ID <input className={field} value={id} onChange={(e) => setId(e.target.value)} /></label>
+              <label>Nome <input className={field} value={name} onChange={(e) => setName(e.target.value)} /></label>
+              <label>Textos <input className={field} type="number" min="0" value={texts} onChange={(e) => setTexts(e.target.value)} /></label>
+              <label>Imagens <input className={field} type="number" min="0" value={images} onChange={(e) => setImages(e.target.value)} /></label>
+              <label><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Plano ativo</label>
+              <button className={action} onClick={() => change({ action: "plan", id, name, text_limit: Number(texts), image_limit: Number(images), enabled })}>Salvar plano</button>
+            </fieldset>
+          )}
+          {tab === 3 && (
+            <fieldset disabled={busy} className="grid gap-2">
+              <legend>Acesso individual à IA</legend>
+              <select className={field} value={user} onChange={(e) => setUser(e.target.value)}>
+                <option value="">Selecione usuária</option>
+                {data.users.map((u) => <option key={u.id} value={u.id}>{u.email || u.id}</option>)}
+              </select>
+              <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
+                <option value="">Selecione plano</option>
+                {data.plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              <label>Vencimento <input className={field} type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+              {(["active", "trial", "suspended", "cancelled"] as const).map((status) => (
+                <button key={status} className={action} disabled={!user || !plan || !end} onClick={() => change({ action: "assign", user_id: user, plan_id: plan, status, ends_at: new Date(end + "T23:59:59-03:00").toISOString() })}>{({ active: "Liberar acesso", trial: "Acesso temporário", suspended: "Suspender", cancelled: "Cancelar" })[status]}</button>
+              ))}
+            </fieldset>
+          )}
+          {(tab === 4 || tab === 5 || tab === 6) && (
+            <>
+              <p>Orçamento registrado: {data.settings?.monthly_budget_credits ?? "Indisponível"} créditos.</p>
+              <p>Geração real permanece bloqueada nesta etapa.</p>
+              <button className={action} disabled={busy} onClick={() => change({ action: "disable" })}>Bloquear IA e zerar orçamento de créditos</button>
+              {data.models.map((m) => <p key={m.kind}>{m.kind}: {m.model} — {m.enabled ? "Configurado como ativo" : "Desativado"}</p>)}
+              <h3>Últimas 100 operações (não representa o total mensal)</h3>
+              {data.operations.map((o) => <p key={o.id}>{o.date} — {o.user} — {o.operation} — {o.status} — créditos reais: {o.actual ?? "Não confirmado"}; estimados: {o.estimated}</p>)}
+            </>
+          )}
+        </section>
+      )}
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">{section.name}</h2>
         <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">
-          Integração pendente: {section.dependency}
+          Indicadores adicionais dependem de: {section.dependency}
         </p>
         {tab === 1 && (
           <label className="block text-sm">
