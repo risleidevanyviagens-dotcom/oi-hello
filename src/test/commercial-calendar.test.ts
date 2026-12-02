@@ -35,7 +35,7 @@ describe("Calendário comercial", () => {
 
 describe("Personalização de campanhas com IA", () => {
   const campaign = { ...newCampaign(occasions(2027)[0]), productIds: ["a"], goal: "500" };
-  const catalog = [
+  const catalog: Record<string, string>[] = [
     { id: "a", name: "Agenda", price: "80", photo: "imagem privada" },
     { id: "b", name: "Bloco" },
   ];
