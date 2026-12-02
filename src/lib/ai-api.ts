@@ -12,13 +12,13 @@ export const requestAI = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => requestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { configuredInfrastructure, buildContext, executeAI } =
-      await import("./ai-service.server");
+    const { configuredInfrastructure, buildContext, executeAI } = await import("./ai-service.server");
     const { data: settings } = await context.supabase
       .from("ai_settings")
       .select("generation_enabled")
       .maybeSingle();
-    if (!settings?.generation_enabled) return blocked;
+    if (process.env["AI_GENERATION_AUTHORIZED"] !== "true" || !settings?.generation_enabled)
+      return blocked;
     const infra = await configuredInfrastructure(context.userId);
     if (!infra) return executeAI(context.userId, data, "", null);
     const { data: rows, error } = await context.supabase
@@ -54,7 +54,7 @@ export const getAIStatus = createServerFn({ method: "GET" })
       .neq("status", "refunded");
     const used = ops ?? [];
     return {
-      enabled: !!s?.generation_enabled,
+      enabled: process.env["AI_GENERATION_AUTHORIZED"] === "true" && !!s?.generation_enabled,
       texts: used.filter((o) => o.kind === "text").length,
       images: used.filter((o) => o.kind !== "text").length,
     };
@@ -111,7 +111,10 @@ export const updateAISettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requireAdmin } = await import("./admin-auth.server");
     await requireAdmin(context.supabase as never, context.userId);
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString(), updated_by: context.userId };
+    const patch: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+      updated_by: context.userId,
+    };
     if (data.generationEnabled !== undefined) patch["generation_enabled"] = data.generationEnabled;
     if (data.monthlyBudgetCredits !== undefined)
       patch["monthly_budget_credits"] = data.monthlyBudgetCredits;
