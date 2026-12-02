@@ -535,7 +535,8 @@ export function Studio({
           disabled={
             busy ||
             !original ||
-            ((needsProvider(edit) || (edit === edits[6] && aiBackground)) && (!mask || !maskApproved))
+            ((needsProvider(edit) || (edit === edits[6] && aiBackground)) &&
+              (!mask || !maskApproved))
           }
           onClick={() => generate()}
         >
