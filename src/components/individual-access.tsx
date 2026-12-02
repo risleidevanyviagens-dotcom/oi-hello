@@ -122,7 +122,8 @@ export function IndividualAccess({ users }: { users: { id: string; email: string
           {data.grants.map((g) => (
             <div key={g.id} className={field}>
               <p>
-                {g.kind}: {g.available}/{g.quantity} — {g.revoked_at ? "Revogado" : g.expires_at || "Sem vencimento"}
+                {g.kind}: {g.available}/{g.quantity} —{" "}
+                {g.revoked_at ? "Revogado" : g.expires_at || "Sem vencimento"}
               </p>
               <button
                 disabled={!!g.revoked_at || !reason.trim()}
