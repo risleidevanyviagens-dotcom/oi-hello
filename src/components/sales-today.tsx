@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { requestAI } from "../lib/ai-api";
+import { generateSalesAI } from "../lib/sales-plan";
 import { AppNotice, AppConfirm } from "./app-confirm";
 import type { Confirmation } from "./app-confirm";
 import { needs, localPlan, progress, targetUnits, money } from "../lib/sales-plan";
@@ -53,6 +55,7 @@ export function SalesToday({
   const [amount, setAmount] = useState("");
   const [variant, setVariant] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [useAI, setUseAI] = useState(false);
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState(false);
@@ -132,7 +135,11 @@ export function SalesToday({
     setBusy(true);
     try {
       const v = another ? variant + 1 : 0;
-      const plan = provider ? await provider(b) : localPlan(b, v);
+      const plan = provider
+        ? await provider(b)
+        : useAI
+          ? await generateSalesAI(b, (data) => requestAI({ data }), v)
+          : localPlan(b, v);
       if (!b.products.some((p) => p.id === plan.productId) || !plan.tasks.length)
         throw Error("Estratégia inválida.");
       const next: Saved = {
@@ -141,7 +148,7 @@ export function SalesToday({
         plan,
         done: [],
         sales: [],
-        source: provider ? "IA" : "modelo",
+        source: provider || useAI ? "IA" : "modelo",
       };
       if (save(next)) {
         setCurrent(next);
@@ -200,9 +207,9 @@ export function SalesToday({
     <div className="mx-auto max-w-2xl space-y-5">
       <AppNotice
         message={
-          provider
-            ? "Mentoria com IA conectada."
-            : "Planejamento local por regras e modelos, sem IA. A mentoria personalizada com IA aguarda conexão."
+          provider || useAI
+            ? "Mentoria com IA sujeita à autorização e aos limites da conta."
+            : "Planejamento local por regras e modelos, sem IA."
         }
       />
       <section className={panel}>
@@ -324,6 +331,17 @@ export function SalesToday({
             Posso oferecer brinde
           </label>
         </fieldset>
+        {!provider && (
+          <label className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={useAI}
+              disabled={busy}
+              onChange={(e) => setUseAI(e.target.checked)}
+            />
+            Usar mentoria personalizada com IA
+          </label>
+        )}
         <button className={primary} disabled={busy || !ready} onClick={() => generate()}>
           {busy ? "Preparando…" : "Criar estratégia"}
         </button>
