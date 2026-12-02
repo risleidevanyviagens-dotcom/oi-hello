@@ -20,8 +20,8 @@ describe("individual access", () => {
   it("rejects invalid quantities and unknown tools", () => {
     expect(individualCommand.safeParse({ action: "grant", quantity: -1 }).success).toBe(false);
     expect(toolNames).toHaveLength(7);
-    expect(individualCommand.safeParse({ action: "permission", operation: "unknown" }).success).toBe(
-      false,
-    );
+    expect(
+      individualCommand.safeParse({ action: "permission", operation: "unknown" }).success,
+    ).toBe(false);
   });
 });
