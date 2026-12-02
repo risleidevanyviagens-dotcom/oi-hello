@@ -29,14 +29,7 @@ export function gatewayInfrastructure(owner: string): AIInfrastructure {
   return {
     async reserve(user, requestId, kind, operation) {
       const db = await admin();
-      const permission = await individualDatabase(db)
-        .from("user_ai_tool_permissions")
-        .select("enabled")
-        .eq("user_id", user)
-        .eq("operation", operation)
-        .maybeSingle();
-      if (permission.error || permission.data?.enabled === false) return null;
-      const { data, error } = await db.rpc("ai_reserve", {
+      const { data, error } = await individualDatabase(db).rpc("ai_reserve_individual", {
         _user: user,
         _request: requestId,
         _kind: kind,
