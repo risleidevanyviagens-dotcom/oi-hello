@@ -39,6 +39,46 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_credit_grants: {
+        Row: {
+          created_at: string
+          expires_at: string | null
+          granted_by: string
+          id: string
+          kind: string
+          quantity: number
+          reason: string
+          revoked_at: string | null
+          revoked_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string | null
+          granted_by: string
+          id?: string
+          kind: string
+          quantity: number
+          reason: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string | null
+          granted_by?: string
+          id?: string
+          kind?: string
+          quantity?: number
+          reason?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       ai_models: {
         Row: {
           enabled: boolean
@@ -175,6 +215,439 @@ export type Database = {
         }
         Relationships: []
       }
+      commercial_coupon_eligibility: {
+        Row: {
+          billing_interval: string
+          coupon_id: string
+          plan_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_interval: string
+          coupon_id: string
+          plan_id: string
+        }
+        Update: {
+          billing_interval?: string
+          coupon_id?: string
+          plan_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_coupon_eligibility_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_coupon_eligibility_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_coupon_redemptions: {
+        Row: {
+          checkout_reference: string
+          coupon_id: string
+          created_at: string
+          discount_amount_cents: number
+          final_amount_cents: number
+          id: string
+          original_amount_cents: number
+          status: string
+          subscription_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checkout_reference: string
+          coupon_id: string
+          created_at?: string
+          discount_amount_cents: number
+          final_amount_cents: number
+          id?: string
+          original_amount_cents: number
+          status?: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          checkout_reference?: string
+          coupon_id?: string
+          created_at?: string
+          discount_amount_cents?: number
+          final_amount_cents?: number
+          id?: string
+          original_amount_cents?: number
+          status?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_coupon_redemptions_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_coupon_redemptions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_coupons: {
+        Row: {
+          code: string
+          created_at: string
+          discount_kind: string
+          discount_value: number
+          enabled: boolean
+          expires_at: string
+          id: string
+          max_uses: number
+          starts_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          discount_kind: string
+          discount_value: number
+          enabled?: boolean
+          expires_at: string
+          id?: string
+          max_uses: number
+          starts_at?: string
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          discount_kind?: string
+          discount_value?: number
+          enabled?: boolean
+          expires_at?: string
+          id?: string
+          max_uses?: number
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      commercial_payment_webhook_events: {
+        Row: {
+          error_code: string | null
+          event_type: string
+          id: string
+          occurred_at: string | null
+          payment_id: string | null
+          processed_at: string | null
+          processing_status: string
+          provider: string
+          provider_event_id: string
+          received_at: string
+          signature_verified: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          error_code?: string | null
+          event_type: string
+          id?: string
+          occurred_at?: string | null
+          payment_id?: string | null
+          processed_at?: string | null
+          processing_status?: string
+          provider: string
+          provider_event_id: string
+          received_at?: string
+          signature_verified?: boolean
+        }
+        Update: {
+          error_code?: string | null
+          event_type?: string
+          id?: string
+          occurred_at?: string | null
+          payment_id?: string | null
+          processed_at?: string | null
+          processing_status?: string
+          provider?: string
+          provider_event_id?: string
+          received_at?: string
+          signature_verified?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_payment_webhook_events_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          currency: string
+          id: string
+          paid_at: string | null
+          provider: string
+          provider_payment_id: string
+          provider_updated_at: string | null
+          refunded_amount_cents: number
+          status: string
+          subscription_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          provider: string
+          provider_payment_id: string
+          provider_updated_at?: string | null
+          refunded_amount_cents?: number
+          status?: string
+          subscription_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          provider?: string
+          provider_payment_id?: string
+          provider_updated_at?: string | null
+          refunded_amount_cents?: number
+          status?: string
+          subscription_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_payments_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_plan_prices: {
+        Row: {
+          amount_cents: number
+          billing_interval: string
+          created_at: string
+          currency: string
+          enabled: boolean
+          id: string
+          plan_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          billing_interval: string
+          created_at?: string
+          currency?: string
+          enabled?: boolean
+          id?: string
+          plan_id: string
+          version?: number
+        }
+        Update: {
+          amount_cents?: number
+          billing_interval?: string
+          created_at?: string
+          currency?: string
+          enabled?: boolean
+          id?: string
+          plan_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_plan_prices_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_plans: {
+        Row: {
+          ai_plan_id: string | null
+          benefits: NonNullable<Json>
+          created_at: string
+          enabled: boolean
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_plan_id?: string | null
+          benefits?: NonNullable<Json>
+          created_at?: string
+          enabled?: boolean
+          id: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          ai_plan_id?: string | null
+          benefits?: NonNullable<Json>
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_plans_ai_plan_id_fkey"
+            columns: ["ai_plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_subscription_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          event_type: string
+          id: string
+          subscription_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type: string
+          id?: string
+          subscription_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          event_type?: string
+          id?: string
+          subscription_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_subscription_events_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_subscriptions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      commercial_subscriptions: {
+        Row: {
+          billing_interval: string
+          cancel_at_period_end: boolean
+          contracted_amount_cents: number
+          created_at: string
+          currency: string
+          id: string
+          period_end: string | null
+          period_start: string | null
+          plan_id: string
+          price_id: string
+          provider: string | null
+          provider_subscription_id: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_interval: string
+          cancel_at_period_end?: boolean
+          contracted_amount_cents: number
+          created_at?: string
+          currency?: string
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          plan_id: string
+          price_id: string
+          provider?: string | null
+          provider_subscription_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          billing_interval?: string
+          cancel_at_period_end?: boolean
+          contracted_amount_cents?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          period_end?: string | null
+          period_start?: string | null
+          plan_id?: string
+          price_id?: string
+          provider?: string | null
+          provider_subscription_id?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "commercial_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "commercial_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commercial_subscriptions_price_id_plan_id_billing_interval_fkey"
+            columns: [
+              "price_id",
+              "plan_id",
+              "billing_interval",
+              "currency",
+              "contracted_amount_cents",
+            ]
+            isOneToOne: false
+            referencedRelation: "commercial_plan_prices"
+            referencedColumns: [
+              "id",
+              "plan_id",
+              "billing_interval",
+              "currency",
+              "amount_cents",
+            ]
+          },
+        ]
+      }
       user_ai_plans: {
         Row: {
           ends_at: string
@@ -210,6 +683,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_ai_tool_permissions: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          operation: string
+          reason: string
+          updated_at: string
+          updated_by: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          operation: string
+          reason: string
+          updated_at?: string
+          updated_by: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          operation?: string
+          reason?: string
+          updated_at?: string
+          updated_by?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       user_collections: {
         Row: {
