@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { signOutAndClear } from "../lib/cloud-sync";
 import { emptyProfile, readProfile, saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
+import { getAccountConsumption } from "../lib/account-consumption";
 const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
 const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
 const button = "rounded-xl bg-[#895A68] px-4 py-3 text-sm font-semibold text-white";
@@ -231,7 +232,6 @@ export function Account() {
           "Plano contratado",
           "Status da assinatura",
           "Data de renovação",
-          "Consumo de recursos de IA",
         ].map((label) => (
           <div
             key={label}
@@ -241,6 +241,7 @@ export function Account() {
             <span>Não disponível</span>
           </div>
         ))}
+        <AccountConsumption />
         <button disabled className={button + " opacity-50"}>
           Gerenciar assinatura
         </button>
@@ -361,5 +362,45 @@ function SignOut() {
     >
       <span>Sair da conta</span>
     </button>
+  );
+}
+
+function AccountConsumption() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAccountConsumption>> | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void getAccountConsumption()
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <div className="space-y-2 rounded-xl border border-[#F5DFE5] p-3 text-sm">
+      <h3 className="font-semibold">Meu consumo de IA</h3>
+      {failed && <p>Não foi possível consultar o consumo.</p>}
+      {!data && !failed && <p>Carregando...</p>}
+      {data && (
+        <>
+          <p>Período: {data.period}</p>
+          <p>Plano de IA: {data.plan ?? "Sem plano"}</p>
+          <p>Status do acesso: {data.status ?? "Sem acesso"}</p>
+          <p>Vencimento do acesso: {data.endsAt ?? "Não informado"}</p>
+          <p>
+            Textos concluídos: {data.texts} / {data.textLimit ?? "Sem limite cadastrado"}
+          </p>
+          <p>
+            Imagens concluídas: {data.images} / {data.imageLimit ?? "Sem limite cadastrado"}
+          </p>
+          <p>Operações pendentes não estão incluídas nesses totais.</p>
+        </>
+      )}
+    </div>
   );
 }
