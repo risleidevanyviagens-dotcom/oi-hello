@@ -14,12 +14,20 @@ export const getAdminData = createServerFn({ method: "GET" })
       context.supabase.from("user_ai_plans").select("*").limit(1000),
       context.supabase.from("ai_settings").select("*").single(),
       context.supabase.from("ai_models").select("*"),
-      context.supabase.from("ai_operations").select("*").order("created_at", { ascending: false }).limit(100),
+      context.supabase
+        .from("ai_operations")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
     if ([users, plans, assignments, settings, models, operations].some((r) => r.error))
       throw Error("Não foi possível consultar os dados administrativos.");
     return {
-      users: users.data.users.map((u) => ({ id: u.id, email: u.email ?? "", created: u.created_at })),
+      users: users.data.users.map((u) => ({
+        id: u.id,
+        email: u.email ?? "",
+        created: u.created_at,
+      })),
       plans: plans.data ?? [],
       assignments: assignments.data ?? [],
       settings: settings.data,
@@ -84,12 +92,15 @@ export const manageAdmin = createServerFn({ method: "POST" })
       });
       if (error) throw Error("Não foi possível atualizar o acesso.");
     } else {
-      const { error } = await db.from("ai_settings").update({
-        generation_enabled: false,
-        monthly_budget_credits: 0,
-        updated_by: context.userId,
-        updated_at: new Date().toISOString(),
-      }).eq("id", true);
+      const { error } = await db
+        .from("ai_settings")
+        .update({
+          generation_enabled: false,
+          monthly_budget_credits: 0,
+          updated_by: context.userId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", true);
       if (error) throw Error("Não foi possível bloquear a IA.");
     }
     return { ok: true };
