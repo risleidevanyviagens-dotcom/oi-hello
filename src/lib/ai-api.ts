@@ -111,7 +111,7 @@ export const updateAISettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requireAdmin } = await import("./admin-auth.server");
     await requireAdmin(context.supabase as never, context.userId);
-    const patch: Record<string, unknown> = {
+    const patch: { updated_at: string; updated_by: string; generation_enabled?: boolean; monthly_budget_credits?: number } = {
       updated_at: new Date().toISOString(),
       updated_by: context.userId,
     };
