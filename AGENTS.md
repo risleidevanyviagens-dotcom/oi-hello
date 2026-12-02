@@ -33,3 +33,5 @@ use the editor.
 - Data storage: every tool keeps reading/writing localStorage keys `criarte-vendas-v1-<collection>`; `src/lib/cloud-sync.ts` mirrors each write to `public.user_collections` (one jsonb row per user+collection, owner-only RLS) and hydrates the cache on sign-in — Cloud is the source of truth, localStorage is only a per-user cache cleared on sign-out.
 - Pre-account browser data is set aside in `criarte-vendas-local-backup` and imported only after the user confirms; existing account rows are never overwritten.
 - The app lives under `src/routes/_authenticated/` (ssr:false gate, sign-in at `/auth`).
+
+- Final integration pending: Lovable-generated `src/generated/ai-gateway/models.d.ts` (188 formatting errors) and `src/integrations/supabase/types.ts` (264). Do not edit these or suppress checks. Format changed hand-written files with Prettier and validate TypeScript before commits; run tests and audit without real AI generation.
