@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { modelSelectionSchema, validateModelSelection } from "./ai-models";
 import { requireSupabaseAuth } from "../integrations/supabase/auth-middleware";
 
 export const getAdminData = createServerFn({ method: "GET" })
@@ -61,6 +62,7 @@ const commandSchema = z.discriminatedUnion("action", [
     ends_at: z.string().datetime(),
   }),
   z.object({ action: z.literal("disable") }),
+  modelSelectionSchema,
 ]);
 
 export const manageAdmin = createServerFn({ method: "POST" })
@@ -91,6 +93,26 @@ export const manageAdmin = createServerFn({ method: "POST" })
         updated_at: new Date().toISOString(),
       });
       if (error) throw Error("Não foi possível atualizar o acesso.");
+    } else if (data.action === "model") {
+      const selection = validateModelSelection(data);
+      const { data: settings, error: settingsError } = await db
+        .from("ai_settings")
+        .select("generation_enabled, monthly_budget_credits")
+        .single();
+      if (
+        settingsError ||
+        !settings ||
+        settings.generation_enabled ||
+        settings.monthly_budget_credits !== 0
+      )
+        throw Error("Bloqueie a IA e zere o orçamento antes de selecionar modelos.");
+      const { error } = await db.from("ai_models").upsert({
+        kind: selection.kind,
+        model: selection.model,
+        enabled: false,
+        updated_at: new Date().toISOString(),
+      });
+      if (error) throw Error("Não foi possível salvar o modelo.");
     } else {
       const { error } = await db
         .from("ai_settings")
