@@ -6,7 +6,7 @@ export const manageSubscription = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => adminCommandSchema.parse(input))
   .handler(async ({ context }) => {
     const { requireAdmin } = await import("./admin-auth.server");
-    const admin = await requireAdmin();
+    const admin = await requireAdmin(context.supabase as never, context.userId);
     if (admin.userId !== context.userId) throw Error("Acesso administrativo não autorizado.");
     // No persistence until Lovable provisions protected tables and transactional commands.
     return {

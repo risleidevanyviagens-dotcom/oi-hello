@@ -8,6 +8,20 @@
       "when": 1796162364876,
       "tag": "0000_create_user_collections",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796238636865,
+      "tag": "0001_ai_usage_control",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796238651116,
+      "tag": "0002_ai_assets_policies",
+      "breakpoints": true
     }
   ]
 }

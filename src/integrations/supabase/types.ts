@@ -14,6 +14,203 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_admin_audit: {
+        Row: {
+          action: string
+          admin_id: string
+          created_at: string
+          details: NonNullable<Json>
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          admin_id: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: string
+        }
+        Relationships: []
+      }
+      ai_models: {
+        Row: {
+          enabled: boolean
+          kind: string
+          model: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          kind: string
+          model: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          kind?: string
+          model?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_operations: {
+        Row: {
+          actual_credits: number | null
+          asset_path: string | null
+          completed_at: string | null
+          created_at: string
+          estimated_credits: number
+          id: string
+          kind: string
+          model: string
+          operation: string
+          period: string
+          provider_id: string | null
+          request_id: string
+          status: string
+          usage: Json | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_credits?: number | null
+          asset_path?: string | null
+          completed_at?: string | null
+          created_at?: string
+          estimated_credits: number
+          id?: string
+          kind: string
+          model: string
+          operation: string
+          period: string
+          provider_id?: string | null
+          request_id: string
+          status?: string
+          usage?: Json | null
+          user_id: string
+        }
+        Update: {
+          actual_credits?: number | null
+          asset_path?: string | null
+          completed_at?: string | null
+          created_at?: string
+          estimated_credits?: number
+          id?: string
+          kind?: string
+          model?: string
+          operation?: string
+          period?: string
+          provider_id?: string | null
+          request_id?: string
+          status?: string
+          usage?: Json | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      ai_plans: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          id: string
+          image_limit: number
+          name: string
+          text_limit: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          id: string
+          image_limit?: number
+          name: string
+          text_limit?: number
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          image_limit?: number
+          name?: string
+          text_limit?: number
+        }
+        Relationships: []
+      }
+      ai_settings: {
+        Row: {
+          estimated_image_credits: number
+          estimated_text_credits: number
+          generation_enabled: boolean
+          id: boolean
+          monthly_budget_credits: number
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          estimated_image_credits?: number
+          estimated_text_credits?: number
+          generation_enabled?: boolean
+          id?: boolean
+          monthly_budget_credits?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          estimated_image_credits?: number
+          estimated_text_credits?: number
+          generation_enabled?: boolean
+          id?: boolean
+          monthly_budget_credits?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      user_ai_plans: {
+        Row: {
+          ends_at: string
+          plan_id: string
+          starts_at: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at: string
+          plan_id: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ends_at?: string
+          plan_id?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_ai_plans_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "ai_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_collections: {
         Row: {
           collection: string
@@ -39,15 +236,53 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      ai_reserve: {
+        Args: {
+          _kind: string
+          _operation: string
+          _request: string
+          _user: string
+        }
+        Returns: {
+          model: string
+          reason: string
+          reservation_id: string
+        }[]
+      }
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -174,6 +409,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const

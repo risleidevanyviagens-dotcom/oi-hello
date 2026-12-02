@@ -24,9 +24,12 @@ export interface AIInfrastructure {
   ): Promise<void>;
   markUncertain(reservation: Reservation): Promise<void>;
 }
-// No paid calls or fake quotas. Enable only after Lovable provisions gateway and quota ledger.
-export function configuredInfrastructure(): AIInfrastructure | null {
-  return null;
+// Real generation additionally requires ai_settings.generation_enabled, an enabled model,
+// an active plan and budget — all checked atomically by the ai_reserve database function.
+export async function configuredInfrastructure(owner: string): Promise<AIInfrastructure | null> {
+  if (!process.env["LOVABLE_API_KEY"]) return null;
+  const { gatewayInfrastructure } = await import("./ai-gateway.server");
+  return gatewayInfrastructure(owner);
 }
 export function buildContext(profile: unknown, products: unknown, ids: string[]) {
   const p = communicationContext(parseProfile(JSON.stringify(profile ?? {})));
