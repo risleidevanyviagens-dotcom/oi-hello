@@ -12,7 +12,8 @@ export const requestAI = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => requestSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { configuredInfrastructure, buildContext, executeAI } = await import("./ai-service.server");
+    const { configuredInfrastructure, buildContext, executeAI } =
+      await import("./ai-service.server");
     const { data: settings } = await context.supabase
       .from("ai_settings")
       .select("generation_enabled")
@@ -111,7 +112,12 @@ export const updateAISettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { requireAdmin } = await import("./admin-auth.server");
     await requireAdmin(context.supabase as never, context.userId);
-    const patch: { updated_at: string; updated_by: string; generation_enabled?: boolean; monthly_budget_credits?: number } = {
+    const patch: {
+      updated_at: string;
+      updated_by: string;
+      generation_enabled?: boolean;
+      monthly_budget_credits?: number;
+    } = {
       updated_at: new Date().toISOString(),
       updated_by: context.userId,
     };
