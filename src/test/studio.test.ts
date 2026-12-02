@@ -6,6 +6,7 @@ import {
   needsProvider,
   renderStudio,
   applyProductMask,
+  segmentUniformBackground,
 } from "../lib/studio";
 describe("Estúdio", () => {
   it("preserva proporções e enquadramento", () => {
@@ -56,5 +57,24 @@ describe("Preservação do produto", () => {
   it("rejeita máscara que remove todo o produto", () => {
     const mask = new Uint8ClampedArray([0, 0, 0, 255]);
     expect(() => applyProductMask(new Uint8ClampedArray(4), mask)).toThrow("sem separação");
+  });
+});
+
+describe("Segmentação automática local", () => {
+  it("remove fundo uniforme sem alterar o produto central", () => {
+    const pixels = new Uint8ClampedArray(36).fill(255);
+    pixels.set([10, 20, 30, 255], 16);
+    const mask = segmentUniformBackground(pixels, 3, 3);
+    const result = applyProductMask(pixels, mask);
+    expect([...result.slice(16, 20)]).toEqual([10, 20, 30, 255]);
+    expect(result[3]).toBe(0);
+  });
+  it("rejeita fundo sem separação", () => {
+    expect(() => segmentUniformBackground(new Uint8ClampedArray(36).fill(255), 3, 3)).toThrow();
+  });
+  it("rejeita cantos de cores diferentes", () => {
+    const pixels = new Uint8ClampedArray(36).fill(255);
+    pixels[0] = 0;
+    expect(() => segmentUniformBackground(pixels, 3, 3)).toThrow("Fundo complexo");
   });
 });
