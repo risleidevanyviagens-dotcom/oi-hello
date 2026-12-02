@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { requestAI } from "../lib/ai-api";
+import { createAICopyProvider } from "../lib/messages";
 import { AppNotice, AppConfirm } from "./app-confirm";
 import type { Confirmation } from "./app-confirm";
 import { contentTypes, tones, initialBrief, localCopy } from "../lib/messages";
@@ -61,6 +63,7 @@ export function Messages({
   const [source, setSource] = useState<"modelo" | "IA">("modelo");
   const [variant, setVariant] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [useAI, setUseAI] = useState(false);
   const [ready, setReady] = useState(false);
   const [favorites, setFavorites] = useState(false);
   const [notice, setNotice] = useState("");
@@ -153,17 +156,19 @@ export function Messages({
     try {
       const nextVariant = action === "another" ? variant + 1 : variant;
       const request = { brief: { ...b }, action, previous: text, variant: nextVariant };
-      const value = provider ? await provider(request) : localCopy(request);
+      const activeProvider =
+        provider ?? (useAI ? createAICopyProvider((data) => requestAI({ data })) : undefined);
+      const value = activeProvider ? await activeProvider(request) : localCopy(request);
       if (!value.trim()) throw Error("Resposta vazia");
-      const src = provider ? "IA" : "modelo";
+      const src = activeProvider ? "IA" : "modelo";
       setText(value);
       setSource(src);
       setVariant(nextVariant);
       setId("");
       saveText(value, src);
-    } catch {
+    } catch (cause) {
       setError(true);
-      setNotice("Não foi possível gerar a mensagem. Tente novamente.");
+      setNotice(cause instanceof Error ? cause.message : "Não foi possível gerar a mensagem.");
     } finally {
       setBusy(false);
     }
@@ -200,13 +205,24 @@ export function Messages({
     <div className="mx-auto max-w-2xl space-y-5">
       <AppNotice
         message={
-          provider
-            ? "Geração com IA disponível."
-            : "Modo de modelos automáticos editáveis. A inteligência artificial ainda não está conectada."
+          provider || useAI
+            ? "Modo IA: sujeito à autorização e aos limites da sua conta."
+            : "Modo de modelos automáticos editáveis, sem consumo de IA."
         }
       />
       <section className={panel}>
         <h2 className="text-xl font-semibold">1. Personalize sua mensagem</h2>
+        {!provider && (
+          <label className="block text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={useAI}
+              disabled={busy}
+              onChange={(e) => setUseAI(e.target.checked)}
+            />{" "}
+            Usar inteligência artificial (aguarda autorização)
+          </label>
+        )}
         {b.clientName && <p className="text-sm">Cliente: {b.clientName}</p>}
         <fieldset disabled={busy} className="space-y-4">
           <label className="block text-sm">
