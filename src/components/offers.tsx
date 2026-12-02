@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { requestAI } from "../lib/ai-api";
+import { generateOfferAI } from "../lib/offers";
 import { AppConfirm, AppNotice } from "./app-confirm";
 import type { Confirmation } from "./app-confirm";
 import { offerTypes, initialOffer, emptyItem, calculateOffer, brl } from "../lib/offers";
@@ -68,6 +70,9 @@ export function Offers({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiText, setAiText] = useState("");
+  const [aiNotice, setAiNotice] = useState("");
   const [pending, setPending] = useState<Confirmation | null>(null);
   useEffect(() => {
     try {
@@ -391,6 +396,42 @@ export function Offers({
           </button>
         </div>
         <AppNotice message={notice} error={error} />
+      </section>
+      <section className={panel}>
+        <h2 className="text-xl font-semibold">Sugestões de divulgação com IA</h2>
+        <p className="text-sm">
+          A IA usa os valores calculados da oferta. A geração depende da autorização e dos limites
+          da sua conta.
+        </p>
+        <button
+          className={primary}
+          disabled={!valid || !ready || aiBusy}
+          onClick={async () => {
+            setAiBusy(true);
+            setAiNotice("");
+            setAiText("");
+            try {
+              setAiText(await generateOfferAI(d, (data) => requestAI({ data })));
+            } catch (cause) {
+              setAiNotice(cause instanceof Error ? cause.message : "Não foi possível gerar.");
+            } finally {
+              setAiBusy(false);
+            }
+          }}
+        >
+          {aiBusy ? "Gerando sugestões..." : "Gerar sugestões com IA"}
+        </button>
+        <AppNotice message={aiNotice} error />
+        {aiText && (
+          <label className="block text-sm">
+            Sugestão gerada para os dados enviados — revise antes de divulgar
+            <textarea
+              className={input + " min-h-72"}
+              value={aiText}
+              onChange={(e) => setAiText(e.target.value)}
+            />
+          </label>
+        )}
       </section>
       <section className={panel}>
         <h2 className="text-xl font-semibold">Ofertas salvas</h2>
