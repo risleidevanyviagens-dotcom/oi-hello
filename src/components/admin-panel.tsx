@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAdminData, getAdminHistory, manageAdmin } from "../lib/admin-management";
+import { IndividualAccess } from "./individual-access";
 import { allowedModels } from "../lib/ai-models";
 import type { ModelKind } from "../lib/ai-contract";
 const modelLabels = {
@@ -194,6 +195,7 @@ export function AdminPanel() {
                 ))}
             </>
           )}
+          {tab === 1 && <IndividualAccess users={data.users} />}
           {tab === 2 && (
             <fieldset disabled={busy} className="grid gap-2">
               <legend>Planos de consumo de IA</legend>
