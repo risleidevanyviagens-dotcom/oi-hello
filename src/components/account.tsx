@@ -9,6 +9,7 @@ import { signOutAndClear } from "../lib/cloud-sync";
 import { emptyProfile, readProfile, saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
 import { getAccountConsumption } from "../lib/account-consumption";
+import { AdminPanel } from "./admin-panel";
 const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
 const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
 const button = "rounded-xl bg-[#895A68] px-4 py-3 text-sm font-semibold text-white";
@@ -135,6 +136,7 @@ export function Account() {
       <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">
         Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho em que você entrar.
       </p>
+      <AdminAccess />
       <form onSubmit={save} className="space-y-5">
         <section className={panel}>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -398,5 +400,42 @@ function AccountConsumption() {
         </>
       )}
     </div>
+  );
+}
+
+function AdminAccess() {
+  const [allowed, setAllowed] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    async function check() {
+      try {
+        const { data, error } = await supabase.auth.getUser();
+        if (error || !data.user) throw Error("Sessão indisponível.");
+        const role = await supabase.rpc("has_role", {
+          _user_id: data.user.id,
+          _role: "admin",
+        });
+        if (role.error) throw role.error;
+        if (active) setAllowed(role.data === true);
+      } catch {
+        if (active) setFailed(true);
+      }
+    }
+    void check();
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (failed) return <p className="text-sm">Não foi possível verificar as permissões da conta.</p>;
+  if (!allowed) return null;
+  return (
+    <section className={panel}>
+      <button type="button" className={button} onClick={() => setOpen(!open)}>
+        {open ? "Fechar Painel Administrativo" : "Painel Administrativo"}
+      </button>
+      {open && <AdminPanel />}
+    </section>
   );
 }
