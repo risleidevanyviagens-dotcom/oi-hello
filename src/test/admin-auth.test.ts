@@ -14,3 +14,18 @@ describe("Administrative permissions", () => {
     await expect(requireAdmin()).rejects.toThrow("não autorizado");
   });
 });
+
+describe("Server role verification", () => {
+  it("accepts a verified administrator", async () => {
+    const db = { rpc: async () => ({ data: true, error: null }) };
+    expect(await requireAdmin(db, "admin-id")).toEqual({ userId: "admin-id", role: "admin" });
+  });
+  it("rejects ordinary users and database errors", async () => {
+    await expect(
+      requireAdmin({ rpc: async () => ({ data: false, error: null }) }, "user-id"),
+    ).rejects.toThrow("não autorizado");
+    await expect(
+      requireAdmin({ rpc: async () => ({ data: true, error: Error() }) }, "user-id"),
+    ).rejects.toThrow("não autorizado");
+  });
+});
