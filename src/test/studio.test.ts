@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { contain, formats, edits, needsProvider, renderStudio, applyProductMask } from "../lib/studio";
+import {
+  contain,
+  formats,
+  edits,
+  needsProvider,
+  renderStudio,
+  applyProductMask,
+} from "../lib/studio";
 describe("Estúdio", () => {
   it("preserva proporções e enquadramento", () => {
     for (const f of formats) {
