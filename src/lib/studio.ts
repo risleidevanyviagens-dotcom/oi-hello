@@ -270,3 +270,70 @@ export function createStudioAIProvider(
     return resolveAsset(response.result.assetId);
   };
 }
+
+/** Conservative segmentation for uniform backgrounds connected to the image border. */
+export function segmentUniformBackground(pixels: Uint8ClampedArray, w: number, h: number) {
+  if (
+    !Number.isInteger(w) ||
+    !Number.isInteger(h) ||
+    w < 2 ||
+    h < 2 ||
+    w * h > 16000000 ||
+    pixels.length !== w * h * 4
+  )
+    throw Error("Dimensões inválidas.");
+  const n = w * h;
+  const corners = [0, w - 1, n - w, n - 1];
+  const similar = (i: number) =>
+    [0, 1, 2].every((c) => Math.abs(pixels[i * 4 + c] - pixels[c]) <= 18) &&
+    pixels[i * 4 + 3] === pixels[3];
+  if (!corners.every(similar)) throw Error("Fundo complexo: segmentação automática indisponível.");
+  const visited = new Uint8Array(n);
+  const queue = new Int32Array(n);
+  let head = 0;
+  let tail = 0;
+  function add(i: number) {
+    if (!visited[i] && similar(i)) {
+      visited[i] = 1;
+      queue[tail++] = i;
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    add(x);
+    add(n - w + x);
+  }
+  for (let y = 0; y < h; y++) {
+    add(y * w);
+    add(y * w + w - 1);
+  }
+  while (head < tail) {
+    const i = queue[head++];
+    if (i % w) add(i - 1);
+    if (i % w < w - 1) add(i + 1);
+    if (i >= w) add(i - w);
+    if (i < n - w) add(i + w);
+  }
+  if (tail < n * 0.05 || tail > n * 0.95)
+    throw Error("Não foi possível separar o produto com segurança.");
+  const mask = new Uint8ClampedArray(n * 4);
+  for (let i = 0; i < n; i++) {
+    mask.fill(visited[i] ? 0 : 255, i * 4, i * 4 + 3);
+    mask[i * 4 + 3] = 255;
+  }
+  return mask;
+}
+
+export async function automaticMask(original: string) {
+  const photo = await loadImage(original);
+  if (photo.width * photo.height > 16000000) throw Error("Imagem muito grande.");
+  const canvas = document.createElement("canvas");
+  canvas.width = photo.width;
+  canvas.height = photo.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw Error("Editor indisponível.");
+  ctx.drawImage(photo, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  data.data.set(segmentUniformBackground(data.data, canvas.width, canvas.height));
+  ctx.putImageData(data, 0, 0);
+  return canvas.toDataURL("image/png");
+}
