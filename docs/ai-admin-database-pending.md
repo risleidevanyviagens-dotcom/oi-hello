@@ -21,3 +21,19 @@ No migrations or generated types were changed. Keep generation_enabled=false and
 Current budget is in gateway credits, not USD. A positive USD budget requires an authoritative credit-to-currency rate and atomic monetary reservation/accounting; no positive budget is authorized. Current account counts show completed operations only, not spendable balance. Confirm period encoding and RLS against deployed database before release. Payment subscription status is not inferred from AI access status.
 
 No Lovable credits or provider generations are needed for these schema specifications.
+
+## Commercial subscriptions and payments
+
+The current ai_plans and user_ai_plans tables are AI quotas, not commercial subscriptions. Do not reuse them as payment evidence.
+
+- commercial_plans: id, name, enabled, benefits, linked ai_plan_id, created_at, updated_at; commercial_plan_prices: plan_id, interval (monthly/annual), currency BRL, integer amount_cents, version, enabled. Unpriced drafts are allowed; no default prices. Preserve historical price snapshots.
+- commercial_coupons: unique normalized code, discount kind/value, expiration, maximum uses, eligible plans/intervals, enabled; coupon_redemptions: coupon_id, user_id, subscription_id, unique checkout reference. Reserve/redeem atomically, enforce expiration and limits, prevent reuse and negative totals.
+- commercial_subscriptions: user_id, plan_id, price version, interval, status, period_start, period_end, cancel_at_period_end, provider reference, updated_at; append-only subscription_events for status changes and renewals. Enforce access on server, not only UI; define grace periods and cancellation/refund policies with owner before enabling. Preserve existing access until migration and entitlement policy are approved.
+- commercial_payments: unique provider/payment reference, subscription_id, amount_cents, currency, status, paid_at, refund amount, event reference; payment_webhook_events: unique provider/event ID, received_at, processing state. Process verified events atomically and idempotently; reconcile out-of-order events and chargebacks. Never trust client payment claims.
+- RLS: owners read their own subscriptions/payments; admin reads and audited configuration writes only; service role handles verified provider events. No client writes to payment status or entitlement. Use server-side role checks and transactional RPCs. Add indexes for owner, status, period and provider references.
+- Admin RPCs for plan/price/benefit and coupon CRUD, audited manual suspension and renewal controls, paginated subscription/payment history and financial aggregates. Revenue must use confirmed payments net of refunds; recurring revenue uses active recurring contracts normalized by interval. Do not show missing data as zero.
+- Account RPC for own commercial plan, status, renewal, payment history and benefits; separate commercial access from AI quota. Connect admin and account UI after types are regenerated.
+- Provider selection requires explicit owner approval. Configure sandbox first, provider account credentials and webhook signing secret in Lovable Secrets, never in browser or repository. Implement signature verification, replay protection, idempotency, reconciliation, checkout and cancellation adapters only for approved provider. No live transactions, no credentials requested now.
+- Test RLS, cross-user isolation, concurrent coupon redemption, renewal, expiry, suspension, duplicate webhooks, refunds, and financial aggregation with mocks/sandbox. Do not enable commercial gating or live payments before approval and end-to-end validation.
+
+Current code includes provider-neutral validation contracts and a disabled payment adapter boundary. Persistent commercial CRUD, real subscription enforcement, financial reporting and account subscription display remain blocked by schema deployment. Do not store financial or entitlement records in user-editable localStorage.
