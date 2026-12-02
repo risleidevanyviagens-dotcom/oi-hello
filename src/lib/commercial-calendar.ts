@@ -1,3 +1,6 @@
+import { z } from "zod";
+import type { AIRequest, AIResponse } from "./ai-contract";
+
 export type Occasion = {
   id: string;
   name: string;
@@ -14,6 +17,7 @@ export type Campaign = {
   production: string;
   promotion: string;
   done: number[];
+  advice?: CampaignAdvice;
 };
 export type CampaignAdvice = { products: string; offer: string; strategy: string };
 export type CalendarProvider = (request: {
@@ -170,4 +174,62 @@ export function validCampaign(c: Campaign) {
     c.production <= c.occasion.date &&
     c.promotion <= c.occasion.date
   );
+}
+
+const adviceSchema = z
+  .object({
+    products: z.string().trim().min(1).max(4000),
+    offer: z.string().trim().min(1).max(4000),
+    strategy: z.string().trim().min(1).max(8000),
+  })
+  .strict();
+
+export async function generateCalendarAI(
+  campaign: Campaign,
+  catalog: Record<string, string>[],
+  segment: string,
+  today: string,
+  send: (data: AIRequest) => Promise<AIResponse>,
+  requestId: () => string = () => crypto.randomUUID(),
+): Promise<CampaignAdvice> {
+  if (!validCampaign(campaign)) throw Error("Confira a meta e os prazos da campanha.");
+  const products = catalog
+    .filter((p) => campaign.productIds.includes(p.id))
+    .map(({ id, name, category, description, price, stock, status, deadline }) => ({
+      id,
+      name,
+      category,
+      description,
+      price,
+      stock,
+      status,
+      deadline,
+    }));
+  if (products.length > 20) throw Error("Selecione até 20 produtos.");
+  const brief = JSON.stringify({
+    occasion: campaign.occasion,
+    today,
+    segment,
+    products,
+    goal: campaign.goal,
+    production: campaign.production,
+    promotion: campaign.promotion,
+    instructions: calendarInstructions,
+    format:
+      "Retorne apenas JSON com products, offer e strategy (textos). Planeje preparação, divulgação e acompanhamento com datas reais. Se a ocasião passou, indique planejamento futuro sem sugerir datas retroativas. Diferencie ideias de produtos do estoque confirmado. Valide descontos em Criar Ofertas.",
+  });
+  if (brief.length > 12000) throw Error("Reduza as informações da campanha.");
+  const response = await send({
+    operation: "calendar",
+    requestId: requestId(),
+    productIds: [...new Set(products.map((p) => p.id))],
+    brief,
+  });
+  if (response.status !== "ok") throw Error(response.message);
+  if (response.result.kind !== "text") throw Error("Sugestão de campanha inválida.");
+  try {
+    return adviceSchema.parse(JSON.parse(response.result.text));
+  } catch {
+    throw Error("A IA não retornou uma campanha válida.");
+  }
 }
