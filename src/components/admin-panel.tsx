@@ -325,7 +325,18 @@ export function AdminPanel() {
                 Orçamento registrado: {data.settings?.monthly_budget_credits ?? "Indisponível"}{" "}
                 créditos.
               </p>
-              <p>Geração real permanece bloqueada nesta etapa.</p>
+              <p>Orçamento autorizado: US$ 0,00. Geração real permanece bloqueada.</p>
+              <label className="grid gap-2">
+                Limite mensal autorizado (créditos)
+                <input className={field} type="number" value={0} readOnly />
+              </label>
+              <button
+                className={action}
+                disabled={busy}
+                onClick={() => change({ action: "budget", credits: 0 })}
+              >
+                Salvar orçamento zerado
+              </button>
               <button
                 className={action}
                 disabled={busy}
