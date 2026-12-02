@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAIAsset, requestAI } from "../lib/ai-api";
-import { createStudioAIProvider } from "../lib/studio";
+import { automaticMask, createStudioAIProvider, maskedPhoto } from "../lib/studio";
 import { AppNotice, AppConfirm } from "./app-confirm";
 import type { Confirmation } from "./app-confirm";
 import { edits, styles, formats, needsProvider, readPhoto, renderStudio } from "../lib/studio";
@@ -46,6 +46,8 @@ export function Studio({
   const [offerId, setOfferId] = useState("");
   const [original, setOriginal] = useState("");
   const [mask, setMask] = useState("");
+  const [maskPreview, setMaskPreview] = useState("");
+  const [maskApproved, setMaskApproved] = useState(false);
   const [aiBackground, setAiBackground] = useState(false);
   const [result, setResult] = useState("");
   const [edit, setEdit] = useState<Edit>(edits[2]);
@@ -102,6 +104,8 @@ export function Studio({
   function chooseProduct(id: string) {
     const p = products.find((x) => x.id === id);
     setMask("");
+    setMaskApproved(false);
+    setMaskPreview("");
     setProductId(id);
     setOfferId("");
     setOriginal(p?.photo || "");
@@ -127,6 +131,8 @@ export function Studio({
     }
     const p = products.find((x) => x.id === o.draft.main.id);
     setMask("");
+    setMaskApproved(false);
+    setMaskPreview("");
     setOfferId(id);
     setProductId(o.draft.main.id);
     setOriginal(o.draft.main.photo || p?.photo || "");
@@ -161,6 +167,8 @@ export function Studio({
       else {
         setOriginal(src);
         setMask("");
+        setMaskApproved(false);
+        setMaskPreview("");
       }
       reset();
     } catch (e) {
@@ -377,6 +385,28 @@ export function Studio({
                   placeholder="Ex.: mesa clara, luz suave e flores delicadas"
                 />
               </label>
+              <button
+                className={secondary}
+                disabled={!original || busy}
+                onClick={async () => {
+                  setBusy(true);
+                  setMaskApproved(false);
+                  setMask("");
+                  setMaskPreview("");
+                  try {
+                    const next = await automaticMask(original);
+                    setMaskPreview(await maskedPhoto(original, next));
+                    setMask(next);
+                    reset();
+                  } catch (cause) {
+                    fail(cause instanceof Error ? cause.message : "Segmentação indisponível.");
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Detectar produto automaticamente
+              </button>
               <label className="block text-sm">
                 Máscara revisada (PNG preto e branco, mesmas dimensões da foto)
                 <input
@@ -388,7 +418,12 @@ export function Studio({
                     if (!file) return;
                     setBusy(true);
                     try {
-                      setMask(await readPhoto(file));
+                      setMaskApproved(false);
+                      setMask("");
+                      setMaskPreview("");
+                      const next = await readPhoto(file);
+                      setMaskPreview(await maskedPhoto(original, next));
+                      setMask(next);
                       reset();
                     } catch (cause) {
                       fail(cause instanceof Error ? cause.message : "Máscara inválida.");
@@ -401,9 +436,24 @@ export function Studio({
               {mask && (
                 <img src={mask} alt="Máscara do produto" className="max-h-48 object-contain" />
               )}
+              {maskPreview && (
+                <label className="block text-sm">
+                  <img
+                    src={maskPreview}
+                    alt="Prévia do recorte"
+                    className="max-h-72 object-contain"
+                  />
+                  <input
+                    type="checkbox"
+                    checked={maskApproved}
+                    onChange={(e) => setMaskApproved(e.target.checked)}
+                  />
+                  Confirmo que todo o produto está preservado.
+                </label>
+              )}
               <p className="text-xs">
-                Branco preserva o produto; preto remove o fundo. Confira toda a silhueta. A
-                segmentação automática ainda não está disponível.
+                A detecção local funciona em fundos uniformes. Confira toda a silhueta antes de
+                aprovar. Fundos complexos podem exigir outra foto ou máscara.
               </p>
             </>
           )}
@@ -485,7 +535,7 @@ export function Studio({
           disabled={
             busy ||
             !original ||
-            ((needsProvider(edit) || (edit === edits[6] && aiBackground)) && !mask)
+            ((needsProvider(edit) || (edit === edits[6] && aiBackground)) && (!mask || !maskApproved))
           }
           onClick={() => generate()}
         >
