@@ -59,7 +59,7 @@ export function gatewayInfrastructure(owner: string): AIInfrastructure {
           else if (ev.type === "response.completed") {
             providerId = ev.response.id;
             usage = ev.response.usage ?? null;
-          } else if (ev.type === "response.failed" || ev.type === "error")
+          } else if (["response.failed", "error"].includes(ev.type))
             throw Error("Falha na geração");
         }
         return { result: { kind: "text", text: text.trim() } as AIResult, providerId, usage };
