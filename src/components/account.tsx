@@ -228,11 +228,7 @@ export function Account() {
           <CreditCard /> Minha assinatura
         </h2>
         <p className="text-sm">A integração financeira ainda não está disponível.</p>
-        {[
-          "Plano contratado",
-          "Status da assinatura",
-          "Data de renovação",
-        ].map((label) => (
+        {["Plano contratado", "Status da assinatura", "Data de renovação"].map((label) => (
           <div
             key={label}
             className="flex flex-wrap justify-between gap-2 border-b border-[#F5DFE5] pb-2 text-sm"
