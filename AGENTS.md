@@ -35,3 +35,5 @@ use the editor.
 - The app lives under `src/routes/_authenticated/` (ssr:false gate, sign-in at `/auth`).
 
 - Final integration pending: Lovable-generated `src/generated/ai-gateway/models.d.ts` (188 formatting errors) and `src/integrations/supabase/types.ts` (264). Do not edit these or suppress checks. Format changed hand-written files with Prettier and validate TypeScript before commits; run tests and audit without real AI generation.
+
+- Studio: local uniform-background segmentation requires preview approval; complex backgrounds need a validated local segmentation model (e.g. U2-Net or IS-Net, license and performance review pending). Never use generated product pixels. Admin: commercial billing, per-user overrides, per-feature switches, model alternatives and complete paginated reports require further integration. Keep real AI disabled and budget zero.
