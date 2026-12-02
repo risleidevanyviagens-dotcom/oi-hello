@@ -1,3 +1,5 @@
+import type { AIRequest, AIResponse } from "./ai-contract";
+
 export const edits = [
   "Remover fundo",
   "Substituir fundo",
@@ -35,6 +37,8 @@ export type ImageRequest = {
   width: number;
   height: number;
   variant: number;
+  mask?: string;
+  aiBackground?: boolean;
 };
 export type ImageProvider = (request: ImageRequest) => Promise<string>;
 export const preservationInstructions =
@@ -104,10 +108,16 @@ export async function renderStudio(
   banner: Banner,
   provider?: ImageProvider,
 ): Promise<string> {
-  const external = needsProvider(req.edit);
-  if (external && !provider) throw Error("Esta edição precisa de um serviço de IA conectado.");
-  const src = external ? await provider!(req) : req.original;
+  const external = needsProvider(req.edit) || !!req.aiBackground;
+  if (external && !req.mask && !provider)
+    throw Error("Esta edição precisa de um serviço de IA e uma máscara revisada.");
+  if (external && !req.mask) throw Error("Envie uma máscara revisada do produto.");
+  const src = external ? await maskedPhoto(req.original, req.mask!) : req.original;
   const im = await loadImage(src);
+  const background =
+    external && req.edit !== edits[0] && provider ? await loadImage(await provider(req)) : null;
+  if (external && req.edit !== edits[0] && !background)
+    throw Error("Esta edição precisa de um serviço de IA conectado.");
   const canvas = document.createElement("canvas");
   canvas.width = req.width;
   canvas.height = req.height;
@@ -120,6 +130,7 @@ export async function renderStudio(
     ctx.fillStyle = isBanner ? (req.variant % 2 ? "#FFF7F1" : "#F5DFE5") : "#FFFFFF";
     ctx.fillRect(0, 0, w, h);
   }
+  if (background) ctx.drawImage(background, 0, 0, w, h);
   let top = 0,
     bottom = h;
   if (isBanner) {
@@ -178,4 +189,84 @@ export async function renderStudio(
     ctx.putImageData(data, 0, 0);
   }
   return canvas.toDataURL("image/png");
+}
+
+/** White protects original pixels; black removes background. No generated product pixels are used. */
+export function applyProductMask(original: Uint8ClampedArray, mask: Uint8ClampedArray) {
+  if (!original.length || original.length !== mask.length || original.length % 4)
+    throw Error("Máscara incompatível.");
+  const output = new Uint8ClampedArray(original);
+  let protectedPixels = 0;
+  let removedPixels = 0;
+  for (let i = 0; i < output.length; i += 4) {
+    const keep = mask[i] === 255 && mask[i + 1] === 255 && mask[i + 2] === 255;
+    const remove = mask[i] === 0 && mask[i + 1] === 0 && mask[i + 2] === 0;
+    if (mask[i + 3] !== 255 || (!keep && !remove))
+      throw Error("Use uma máscara opaca, somente em preto e branco.");
+    if (keep) protectedPixels++;
+    else {
+      removedPixels++;
+      output[i + 3] = 0;
+    }
+  }
+  if (!protectedPixels || !removedPixels) throw Error("Máscara sem separação do produto e fundo.");
+  return output;
+}
+
+export async function maskedPhoto(original: string, mask: string): Promise<string> {
+  const [photo, stencil] = await Promise.all([loadImage(original), loadImage(mask)]);
+  if (photo.width !== stencil.width || photo.height !== stencil.height)
+    throw Error("A máscara deve ter as mesmas dimensões da foto.");
+  if (photo.width * photo.height > 16000000) throw Error("Imagem muito grande para segmentação.");
+  const canvas = document.createElement("canvas");
+  canvas.width = photo.width;
+  canvas.height = photo.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw Error("Editor indisponível.");
+  ctx.drawImage(photo, 0, 0);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(stencil, 0, 0);
+  const maskPixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  pixels.data.set(applyProductMask(pixels.data, maskPixels.data));
+  ctx.putImageData(pixels, 0, 0);
+  return canvas.toDataURL("image/png");
+}
+
+export function createStudioAIProvider(
+  send: (data: AIRequest) => Promise<AIResponse>,
+  resolveAsset: (id: string) => Promise<string>,
+  productId: string,
+  requestId: () => string = () => crypto.randomUUID(),
+): ImageProvider {
+  return async (req) => {
+    if (!req.mask) throw Error("Envie uma máscara revisada do produto.");
+    const operation = req.edit === edits[6] ? "image-banner" : "image-social";
+    const brief = JSON.stringify({
+      style: req.style,
+      description: req.description,
+      variant: req.variant,
+      task: "Gere somente um fundo vazio, sem produtos, letras, preços ou logotipos.",
+    });
+    // Send a blank reference, never the original product, to the generative model.
+    const canvas = document.createElement("canvas");
+    canvas.width = req.width;
+    canvas.height = req.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw Error("Editor indisponível.");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, req.width, req.height);
+    const response = await send({
+      operation,
+      requestId: requestId(),
+      productIds: productId ? [productId] : [],
+      brief,
+      image: canvas.toDataURL("image/png"),
+      width: req.width,
+      height: req.height,
+    });
+    if (response.status !== "ok") throw Error(response.message);
+    if (response.result.kind !== "image") throw Error("Fundo inválido.");
+    return resolveAsset(response.result.assetId);
+  };
 }
