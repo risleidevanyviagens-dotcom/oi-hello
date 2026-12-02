@@ -1,5 +1,6 @@
 // Client-safe AI model allowlist and published gateway prices (credits per unit).
 // Prices from listModels() on 2026-12-02; refresh when models change.
+import { z } from "zod";
 import type { ModelKind } from "./ai-contract";
 export const TEXT_MODEL = "openai/gpt-6-astra" as const;
 export const IMAGE_MODEL = "openai/gpt-image-2.5-sunburst" as const;
@@ -14,6 +15,18 @@ export const prices = {
 } as const;
 export function isAllowedModel(kind: ModelKind, model: string) {
   return allowedModels[kind].includes(model);
+}
+export const modelSelectionSchema = z
+  .object({
+    action: z.literal("model"),
+    kind: z.enum(["text", "imageCreate", "imageEdit"]),
+    model: z.string(),
+  })
+  .strict();
+export function validateModelSelection(input: unknown) {
+  const selection = modelSelectionSchema.parse(input);
+  if (!isAllowedModel(selection.kind, selection.model)) throw Error("Modelo não permitido.");
+  return { ...selection, enabled: false as const };
 }
 type Usage = { input_tokens?: unknown; output_tokens?: unknown } | null | undefined;
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
