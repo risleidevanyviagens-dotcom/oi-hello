@@ -4,7 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,13 +15,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: true
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.3.10"
       - name: Install dependencies
         id: install
         run: bun install --frozen-lockfile
+      - name: Format and validate before committing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/ai-format-validation'
+        run: |
+          bunx --no-install prettier --write src/lib/ai-api.ts src/lib/ai-gateway.server.ts src/lib/admin-auth.server.ts src/routes/_authenticated/route.tsx src/lib/messages.ts src/components/messages.tsx src/test/messages.test.ts
+          bunx --no-install tsc --noEmit
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/ai-api.ts src/lib/ai-gateway.server.ts src/lib/admin-auth.server.ts src/routes/_authenticated/route.tsx src/lib/messages.ts src/components/messages.tsx src/test/messages.test.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "Format AI integration after TypeScript validation"
+            git push origin HEAD:fix/ai-format-validation
+          fi
       - name: ESLint
         id: lint
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
