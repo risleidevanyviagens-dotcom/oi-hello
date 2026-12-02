@@ -62,6 +62,7 @@ const commandSchema = z.discriminatedUnion("action", [
     ends_at: z.string().datetime(),
   }),
   z.object({ action: z.literal("disable") }),
+  z.object({ action: z.literal("budget"), credits: z.literal(0) }).strict(),
   modelSelectionSchema,
 ]);
 
@@ -114,7 +115,7 @@ export const manageAdmin = createServerFn({ method: "POST" })
       });
       if (error) throw Error("Não foi possível salvar o modelo.");
     } else {
-      const { error } = await db
+      const { data: saved, error } = await db
         .from("ai_settings")
         .update({
           generation_enabled: false,
@@ -122,8 +123,11 @@ export const manageAdmin = createServerFn({ method: "POST" })
           updated_by: context.userId,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", true);
-      if (error) throw Error("Não foi possível bloquear a IA.");
+        .eq("id", true)
+        .select("generation_enabled, monthly_budget_credits")
+        .single();
+      if (error || !saved || saved.generation_enabled || saved.monthly_budget_credits !== 0)
+        throw Error("Não foi possível confirmar o orçamento zerado e o bloqueio da IA.");
     }
     return { ok: true };
   });
