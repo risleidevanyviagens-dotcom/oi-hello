@@ -164,7 +164,9 @@ export async function generateSalesAI(
       Number.isFinite(Number(p.price)) &&
       Number(p.price) > 0 &&
       (p.status === "Sob encomenda" ||
-        (p.status === "Pronta entrega" && Number.isInteger(Number(p.stock)) && Number(p.stock) > 0)),
+        (p.status === "Pronta entrega" &&
+          Number.isInteger(Number(p.stock)) &&
+          Number(p.stock) > 0)),
   );
   if (!products.length || products.length > 20)
     throw Error("Selecione de 1 a 20 produtos disponíveis com preço válido.");
