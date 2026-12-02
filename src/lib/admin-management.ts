@@ -140,11 +140,18 @@ export const getAdminHistory = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const { requireAdmin } = await import("./admin-auth.server");
     await requireAdmin(context.supabase as never, context.userId);
-    const { data: rows, error, count } = await context.supabase
+    const {
+      data: rows,
+      error,
+      count,
+    } = await context.supabase
       .from("ai_operations")
-      .select("id,user_id,operation,kind,model,status,estimated_credits,actual_credits,created_at", {
-        count: "exact",
-      })
+      .select(
+        "id,user_id,operation,kind,model,status,estimated_credits,actual_credits,created_at",
+        {
+          count: "exact",
+        },
+      )
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(data.page * 50, data.page * 50 + 49);
