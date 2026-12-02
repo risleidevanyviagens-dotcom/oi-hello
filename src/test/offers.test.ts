@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { calculateOffer, initialOffer, offerTypes, emptyItem, generateOfferAI } from "../lib/offers";
+import {
+  calculateOffer,
+  initialOffer,
+  offerTypes,
+  emptyItem,
+  generateOfferAI,
+} from "../lib/offers";
 const d = {
   ...initialOffer,
   main: { ...emptyItem, name: "Agenda", price: "100", cost: "40", qty: "3" },
