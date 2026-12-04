@@ -8,7 +8,8 @@ export const getAccountConsumption = createServerFn({ method: "GET" })
     const db = context.supabase;
     const owner = context.userId;
     const period = aiPeriod();
-    const [assignment, texts, images] = await Promise.all([
+    const { getOwnCreditBalance } = await import("./individual-management");
+    const [assignment, texts, images, credits] = await Promise.all([
       db.from("user_ai_plans").select("*,ai_plans(*)").eq("user_id", owner).maybeSingle(),
       db
         .from("ai_operations")
@@ -24,6 +25,7 @@ export const getAccountConsumption = createServerFn({ method: "GET" })
         .eq("period", period)
         .in("kind", ["imageCreate", "imageEdit"])
         .eq("status", "completed"),
+      getOwnCreditBalance(owner).catch(() => null),
     ]);
     if (
       assignment.error ||
@@ -40,6 +42,7 @@ export const getAccountConsumption = createServerFn({ method: "GET" })
       endsAt: assignment.data?.ends_at ?? null,
       textLimit: assignment.data?.ai_plans?.text_limit ?? null,
       imageLimit: assignment.data?.ai_plans?.image_limit ?? null,
+      credits,
       texts: texts.count,
       images: images.count,
     };

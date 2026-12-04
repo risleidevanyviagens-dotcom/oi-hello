@@ -397,6 +397,12 @@ function AccountConsumption() {
             Imagens concluídas: {data.images} / {data.imageLimit ?? "Sem limite cadastrado"}
           </p>
           <p>Operações pendentes não estão incluídas nesses totais.</p>
+          <p>
+            Créditos individuais disponíveis:{" "}
+            {data.credits
+              ? `${data.credits.text} de texto · ${data.credits.image} de imagem`
+              : "Saldo indisponível"}
+          </p>
         </>
       )}
     </div>
