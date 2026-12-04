@@ -9,6 +9,7 @@ import { signOutAndClear } from "../lib/cloud-sync";
 import { emptyProfile, readProfile, saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
 import { getAccountConsumption } from "../lib/account-consumption";
+import { getAccountSubscription } from "../lib/account-subscription";
 import { AdminPanel } from "./admin-panel";
 const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
 const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
@@ -230,15 +231,7 @@ export function Account() {
           <CreditCard /> Minha assinatura
         </h2>
         <p className="text-sm">A integração financeira ainda não está disponível.</p>
-        {["Plano contratado", "Status da assinatura", "Data de renovação"].map((label) => (
-          <div
-            key={label}
-            className="flex flex-wrap justify-between gap-2 border-b border-[#F5DFE5] pb-2 text-sm"
-          >
-            <span>{label}</span>
-            <span>Não disponível</span>
-          </div>
-        ))}
+        <AccountSubscription />
         <AccountConsumption />
         <button disabled className={button + " opacity-50"}>
           Gerenciar assinatura
@@ -360,6 +353,52 @@ function SignOut() {
     >
       <span>Sair da conta</span>
     </button>
+  );
+}
+
+const subscriptionStatusLabels: Record<string, string> = {
+  active: "Ativa",
+  pending: "Pendente",
+  suspended: "Suspensa",
+  cancelled: "Cancelada",
+  expired: "Expirada",
+};
+
+function AccountSubscription() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getAccountSubscription>>>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void getAccountSubscription()
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (failed) return <p className="text-sm">Não foi possível consultar a assinatura.</p>;
+  if (data === undefined) return <p className="text-sm">Consultando assinatura...</p>;
+  if (data === null) return <p className="text-sm">Nenhuma assinatura encontrada.</p>;
+
+  return (
+    <div className="space-y-2 border-b border-[#F5DFE5] pb-2 text-sm">
+      <p>Plano contratado: {data.plan ?? "Nome indisponível"}</p>
+      <p>Status registrado: {subscriptionStatusLabels[data.status] ?? "Indisponível"}</p>
+      {data.periodEnd && (
+        <p>
+          Fim do período:{" "}
+          {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(
+            new Date(data.periodEnd),
+          )}
+        </p>
+      )}
+      {data.cancelAtPeriodEnd && <p>Cancelamento programado para o fim do período.</p>}
+    </div>
   );
 }
 
