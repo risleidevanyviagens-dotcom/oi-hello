@@ -18,7 +18,7 @@ No migrations or generated types were changed. Keep generation_enabled=false and
 
 ## Budget and usage
 
-Current budget is in gateway credits, not USD. A positive USD budget requires an authoritative credit-to-currency rate and atomic monetary reservation/accounting; no positive budget is authorized. Current account counts show completed operations only, not spendable balance. Confirm period encoding and RLS against deployed database before release. Payment subscription status is not inferred from AI access status.
+Current budget is in gateway credits, not USD. A positive USD budget requires an authoritative credit-to-currency rate and atomic monetary reservation/accounting; no positive budget is authorized. Minha Conta counts completed operations using the same São Paulo monthly period as the reserve RPC. It displays individual credit balances separately and shows unavailable when the grant or consumption ledger cannot be read. Confirm period encoding and RLS against deployed database before release. Payment subscription status is not inferred from AI access status.
 
 No Lovable credits or provider generations are needed for these schema specifications.
 
@@ -36,4 +36,13 @@ The current ai_plans and user_ai_plans tables are AI quotas, not commercial subs
 - Provider selection requires explicit owner approval. Configure sandbox first, provider account credentials and webhook signing secret in Lovable Secrets, never in browser or repository. Implement signature verification, replay protection, idempotency, reconciliation, checkout and cancellation adapters only for approved provider. No live transactions, no credentials requested now.
 - Test RLS, cross-user isolation, concurrent coupon redemption, renewal, expiry, suspension, duplicate webhooks, refunds, and financial aggregation with mocks/sandbox. Do not enable commercial gating or live payments before approval and end-to-end validation.
 
-Current code includes provider-neutral validation contracts and a disabled payment adapter boundary. Persistent commercial CRUD, real subscription enforcement, financial reporting and account subscription display remain blocked by schema deployment. Do not store financial or entitlement records in user-editable localStorage.
+Generated client types already describe commercial tables. Their presence does not verify deployed RLS, RPCs, or constraints. The app includes provider-neutral validation and a disabled payment adapter. Commercial CRUD, subscription enforcement, financial reporting and account subscription display still require integration. Do not store financial or entitlement records in user-editable localStorage.
+
+## Integration verification
+
+- The gateway calls `ai_reserve_individual` without a legacy fallback. Confirm its deployment and the grant, consumption and permission tables before validating individual access. The SQL under `docs/` is not applied by GitHub CI.
+- In a Supabase test environment, verify that only `service_role` can execute the reserve function, that each signed-in account sees only its own data, and that a user cannot grant credits, escalate a role, or write usage. Exercise duplicate requests, concurrent reservations of the last credit, expired grants and explicit tool denial without contacting the gateway.
+- Keep generation disabled and the budget at zero. Both app settings commands now reject attempts to enable generation or set a positive budget. Verify the deployed settings and authorization flag separately.
+- Commercial integration needs the deployed schema and approved prices, subscription and refund rules, and a payment provider before enabling checkout. Store its sandbox credentials and webhook signing secret in the external service configuration.
+- Baseline CI on `c2057957` passed TypeScript, 98 automated tests, the production build and the dependency audit. Lint reported 188 formatting errors in the generated model file and 682 in generated Supabase types, plus 10 warnings. Keep the generated files and lint checks intact.
+- Next checkpoint: confirm the Supabase objects and isolation in a test environment, then connect the commercial catalog and account view to the verified schema.

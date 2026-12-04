@@ -8,7 +8,7 @@ export const getAccountConsumption = createServerFn({ method: "GET" })
     const db = context.supabase;
     const owner = context.userId;
     const period = aiPeriod();
-    const { getOwnCreditBalance } = await import("./individual-management");
+    const { getOwnCreditBalance } = await import("./individual-balances.server");
     const [assignment, texts, images, credits] = await Promise.all([
       db.from("user_ai_plans").select("*,ai_plans(*)").eq("user_id", owner).maybeSingle(),
       db
