@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "../integrations/supabase/auth-middleware";
+import { aiPeriod } from "./ai-period";
 
 export const getAccountConsumption = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
     const owner = context.userId;
-    const period = new Date().toISOString().slice(0, 7);
+    const period = aiPeriod();
     const [assignment, texts, images] = await Promise.all([
       db.from("user_ai_plans").select("*,ai_plans(*)").eq("user_id", owner).maybeSingle(),
       db
@@ -33,7 +34,7 @@ export const getAccountConsumption = createServerFn({ method: "GET" })
     )
       throw Error("Não foi possível consultar o consumo da conta.");
     return {
-      period,
+      period: period.slice(0, 7),
       plan: assignment.data?.ai_plans?.name ?? null,
       status: assignment.data?.status ?? null,
       endsAt: assignment.data?.ends_at ?? null,

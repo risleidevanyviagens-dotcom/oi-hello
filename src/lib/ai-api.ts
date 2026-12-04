@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "../integrations/supabase/auth-middleware";
 import { requestSchema } from "./ai-contract";
+import { aiPeriod } from "./ai-period";
 
 const blocked = {
   status: "unavailable" as const,
@@ -45,13 +46,11 @@ export const getAIStatus = createServerFn({ method: "GET" })
       .from("ai_settings")
       .select("generation_enabled")
       .maybeSingle();
-    const month = new Date();
-    month.setUTCDate(1);
     const { data: ops } = await context.supabase
       .from("ai_operations")
       .select("kind,status")
       .eq("user_id", context.userId)
-      .gte("period", month.toISOString().slice(0, 10))
+      .eq("period", aiPeriod())
       .neq("status", "refunded");
     const used = ops ?? [];
     return {
@@ -77,8 +76,8 @@ export const getAIAsset = createServerFn({ method: "POST" })
 
 const adminUpdate = z
   .object({
-    generationEnabled: z.boolean().optional(),
-    monthlyBudgetCredits: z.number().min(0).max(1_000_000).optional(),
+    generationEnabled: z.literal(false).optional(),
+    monthlyBudgetCredits: z.literal(0).optional(),
   })
   .strict();
 
