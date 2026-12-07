@@ -383,7 +383,13 @@ function AccountSubscription() {
 
   if (failed) return <p className="text-sm">Não foi possível consultar a assinatura.</p>;
   if (data === undefined) return <p className="text-sm">Consultando assinatura...</p>;
-  if (data === null) return <p className="text-sm">Nenhuma assinatura encontrada.</p>;
+  if (data === null)
+    return (
+      <p className="text-sm">
+        Você ainda não tem uma assinatura ativa. A integração financeira ainda não está disponível,
+        então não é possível contratar ou gerenciar um plano por aqui.
+      </p>
+    );
 
   return (
     <div className="space-y-2 border-b border-[#F5DFE5] pb-2 text-sm">
