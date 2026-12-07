@@ -90,7 +90,7 @@ export function Registry({
     } catch {
       setError("Não foi possível carregar os dados locais.");
     }
-  }, [key]);
+  }, [key, products]);
   function persist(next: Entry[]) {
     setSuccess("");
     try {
