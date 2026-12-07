@@ -81,7 +81,7 @@ export function SalesToday({
     } catch {
       fail("Não foi possível carregar os dados.");
     }
-  }, []);
+  }, [campaign]);
   function fail(s: string) {
     setError(true);
     setNotice(s);
