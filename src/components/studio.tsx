@@ -590,7 +590,7 @@ export function Studio({
       <section className={panel}>
         <h2 className="text-xl font-semibold">4. Minha galeria</h2>
         <p className="text-xs">Imagens salvas neste navegador.</p>
-        {!gallery.length && <p className="text-sm">Nenhuma imagem salva.</p>}
+        {!gallery.length && <p className="text-sm">Você ainda não salvou nenhuma imagem. Edite uma foto acima e toque em “Salvar na galeria” para vê-la aqui.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           {gallery.map((g) => (
             <article key={g.id} className="space-y-2 rounded-xl border border-[#F5DFE5] p-3">
