@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
 import { getAdminData, getAdminHistory, manageAdmin } from "../lib/admin-management";
 import { IndividualAccess } from "./individual-access";
-import { allowedModels } from "../lib/ai-models";
+import { IMAGE_MODEL, TEXT_MODEL, allowedModels } from "../lib/ai-models";
+import { toolNames } from "../lib/individual-access";
 import type { ModelKind } from "../lib/ai-contract";
 const modelLabels = {
   text: "Geração de textos",
   imageCreate: "Criação de imagens",
   imageEdit: "Edição de imagens",
 } as const;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const operationLabels: Record<(typeof toolNames)[number], string> = {
+  offers: "Ofertas",
+  messages: "Mensagens",
+  "sales-today": "Preciso Vender Hoje",
+  calendar: "Calendário",
+  "image-edit": "Edição de imagem",
+  "image-banner": "Banner",
+  "image-social": "Imagem para redes sociais",
+};
 const sections = [
   {
     name: "Visão geral",
@@ -434,13 +445,36 @@ export function AdminPanel() {
 
 function ConsumptionHistory() {
   const [page, setPage] = useState(0);
+  const [userId, setUserId] = useState("");
+  const [operation, setOperation] = useState("");
+  const [model, setModel] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [history, setHistory] = useState<Awaited<ReturnType<typeof getAdminHistory>> | null>(null);
   const [failed, setFailed] = useState(false);
+  const [filterError, setFilterError] = useState("");
   useEffect(() => {
     let active = true;
     setHistory(null);
     setFailed(false);
-    void getAdminHistory({ data: { page } })
+    setFilterError("");
+    if (userId && !uuidPattern.test(userId)) {
+      setFilterError("Informe um ID de usuária válido.");
+      return;
+    }
+    if (startDate && endDate && startDate > endDate) {
+      setFilterError("A data inicial deve ser anterior ou igual à data final.");
+      return;
+    }
+    const data = {
+      page,
+      ...(userId ? { userId } : {}),
+      ...(operation ? { operation: operation as (typeof toolNames)[number] } : {}),
+      ...(model ? { model: model as typeof TEXT_MODEL | typeof IMAGE_MODEL } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    };
+    void getAdminHistory({ data })
       .then((result) => {
         if (active) setHistory(result);
       })
@@ -450,12 +484,101 @@ function ConsumptionHistory() {
     return () => {
       active = false;
     };
-  }, [page]);
+  }, [page, userId, operation, model, startDate, endDate]);
+  function clearFilters() {
+    setUserId("");
+    setOperation("");
+    setModel("");
+    setStartDate("");
+    setEndDate("");
+    setPage(0);
+  }
+  const field = "rounded-xl border border-[#C68C9D] bg-white p-2";
   return (
     <section className="space-y-2">
       <h3 className="font-semibold">Histórico de consumo de IA</h3>
+      <fieldset className="grid gap-2 rounded-xl border border-[#F5DFE5] p-3 sm:grid-cols-2">
+        <legend className="px-1 text-sm font-medium">Filtros</legend>
+        <label className="block text-sm">
+          ID da usuária
+          <input
+            className={`${field} mt-1 block w-full`}
+            placeholder="Cole o ID da usuária"
+            value={userId}
+            onChange={(e) => {
+              setUserId(e.target.value.trim());
+              setPage(0);
+            }}
+          />
+        </label>
+        <label className="block text-sm">
+          Ferramenta
+          <select
+            className={`${field} mt-1 block w-full`}
+            value={operation}
+            onChange={(e) => {
+              setOperation(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Todas as ferramentas</option>
+            {toolNames.map((tool) => (
+              <option key={tool} value={tool}>
+                {operationLabels[tool]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          Modelo
+          <select
+            className={`${field} mt-1 block w-full`}
+            value={model}
+            onChange={(e) => {
+              setModel(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">Todos os modelos</option>
+            <option value={TEXT_MODEL}>{TEXT_MODEL}</option>
+            <option value={IMAGE_MODEL}>{IMAGE_MODEL}</option>
+          </select>
+        </label>
+        <label className="block text-sm">
+          De
+          <input
+            className={`${field} mt-1 block w-full`}
+            type="date"
+            value={startDate}
+            onChange={(e) => {
+              setStartDate(e.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+        <label className="block text-sm">
+          Até
+          <input
+            className={`${field} mt-1 block w-full`}
+            type="date"
+            value={endDate}
+            onChange={(e) => {
+              setEndDate(e.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          className="self-end rounded-xl bg-[#F5DFE5] px-3 py-2 text-sm text-[#895A68]"
+          onClick={clearFilters}
+        >
+          Limpar filtros
+        </button>
+      </fieldset>
+      {filterError && <p role="alert">{filterError}</p>}
       {failed && <p role="alert">Não foi possível consultar o histórico.</p>}
-      {!history && !failed && <p>Carregando histórico...</p>}
+      {!history && !failed && !filterError && <p>Carregando histórico...</p>}
       {history && (
         <>
           <p>Total de operações registradas: {history.count}</p>

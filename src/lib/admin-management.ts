@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { modelSelectionSchema, validateModelSelection } from "./ai-models";
+import { IMAGE_MODEL, TEXT_MODEL, modelSelectionSchema, validateModelSelection } from "./ai-models";
+import { toolNames } from "./individual-access";
 import { requireSupabaseAuth } from "../integrations/supabase/auth-middleware";
 
 export const getAdminData = createServerFn({ method: "GET" })
@@ -132,26 +133,90 @@ export const manageAdmin = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const adminHistoryFilterSchema = z
+  .object({
+    page: z.number().int().min(0).max(100000),
+    userId: z.string().uuid().optional(),
+    operation: z.enum(toolNames).optional(),
+    model: z.enum([TEXT_MODEL, IMAGE_MODEL]).optional(),
+    startDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    endDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  })
+  .refine(
+    (filters) =>
+      (!filters.startDate || isValidCalendarDate(filters.startDate)) &&
+      (!filters.endDate || isValidCalendarDate(filters.endDate)) &&
+      (!filters.startDate || !filters.endDate || filters.startDate <= filters.endDate),
+    {
+      message: "Informe datas válidas, com a data inicial anterior ou igual à data final.",
+    },
+  );
+
+export type AdminHistoryFilters = z.infer<typeof adminHistoryFilterSchema>;
+
+function isValidCalendarDate(value: string): boolean {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+/** Dia seguinte (UTC) de uma data `YYYY-MM-DD`, para incluir o dia final inteiro no filtro. */
+export function nextCalendarDay(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+export type HistoryFilterQuery = {
+  eq: (column: string, value: string) => HistoryFilterQuery;
+  gte: (column: string, value: string) => HistoryFilterQuery;
+  lt: (column: string, value: string) => HistoryFilterQuery;
+};
+
+/** Aplica os filtros do histórico a uma consulta, sem mudar a ordenação nem a paginação. */
+export function applyHistoryFilters<Q extends HistoryFilterQuery>(
+  query: Q,
+  filters: AdminHistoryFilters,
+): Q {
+  let result: HistoryFilterQuery = query;
+  if (filters.userId) result = result.eq("user_id", filters.userId);
+  if (filters.operation) result = result.eq("operation", filters.operation);
+  if (filters.model) result = result.eq("model", filters.model);
+  if (filters.startDate) result = result.gte("created_at", `${filters.startDate}T00:00:00.000Z`);
+  if (filters.endDate)
+    result = result.lt("created_at", `${nextCalendarDay(filters.endDate)}T00:00:00.000Z`);
+  return result as Q;
+}
+
 export const getAdminHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
-    z.object({ page: z.number().int().min(0).max(100000) }).parse(input),
-  )
+  .inputValidator((input: unknown) => adminHistoryFilterSchema.parse(input))
   .handler(async ({ context, data }) => {
     const { requireAdmin } = await import("./admin-auth.server");
     await requireAdmin(context.supabase as never, context.userId);
+    const filtered = applyHistoryFilters(
+      context.supabase
+        .from("ai_operations")
+        .select(
+          "id,user_id,operation,kind,model,status,estimated_credits,actual_credits,created_at",
+          {
+            count: "exact",
+          },
+        ),
+      data,
+    );
     const {
       data: rows,
       error,
       count,
-    } = await context.supabase
-      .from("ai_operations")
-      .select(
-        "id,user_id,operation,kind,model,status,estimated_credits,actual_credits,created_at",
-        {
-          count: "exact",
-        },
-      )
+    } = await filtered
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(data.page * 50, data.page * 50 + 49);
