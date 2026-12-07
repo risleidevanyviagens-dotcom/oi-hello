@@ -435,7 +435,12 @@ export function Offers({
       </section>
       <section className={panel}>
         <h2 className="text-xl font-semibold">Ofertas salvas</h2>
-        {!saved.length && <p className="text-sm">Nenhuma oferta salva.</p>}
+        {!saved.length && (
+          <p className="text-sm">
+            Você ainda não salvou nenhuma oferta. Monte sua oferta acima e toque em “Salvar
+            oferta” para vê-la aqui.
+          </p>
+        )}
         {saved.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center gap-2 border-b pb-3">
             <span className="flex-1">
