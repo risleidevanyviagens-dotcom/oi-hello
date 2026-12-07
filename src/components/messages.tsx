@@ -426,7 +426,11 @@ export function Messages({
             </article>
           ))}
         {!history.filter((x) => !favorites || x.favorite).length && (
-          <p className="text-sm">Nenhuma mensagem salva.</p>
+          <p className="text-sm">
+            {favorites && history.length
+              ? "Você ainda não marcou nenhuma mensagem como favorita. Toque em “Salvar nos favoritos” numa mensagem para vê-la aqui."
+              : "Nenhuma mensagem salva."}
+          </p>
         )}
         <p className="text-xs">Histórico salvo neste navegador.</p>
       </section>
