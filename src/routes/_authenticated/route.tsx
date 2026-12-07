@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { hydrate, pendingBackup, importBackup, dismissBackup } from "@/lib/cloud-sync";
 
@@ -20,7 +20,7 @@ function AuthenticatedLayout() {
   const [backup, setBackup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  async function load() {
+  const load = useCallback(async () => {
     setState("loading");
     try {
       await hydrate(userId);
@@ -29,10 +29,10 @@ function AuthenticatedLayout() {
     } catch {
       setState("error");
     }
-  }
+  }, [userId]);
   useEffect(() => {
     void load();
-  }, [userId]);
+  }, [load]);
   if (state === "loading")
     return (
       <main className={shell}>
