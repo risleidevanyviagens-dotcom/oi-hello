@@ -626,7 +626,13 @@ export function Registry({
         ))}
       </div>
       {ready && !shown.length && (
-        <p className="rounded-xl bg-white p-5 text-sm">Nenhum cadastro encontrado.</p>
+        <p className="rounded-xl bg-white p-5 text-sm">
+          {rows.length === 0
+            ? products
+              ? "Você ainda não cadastrou nenhum produto. Toque em “Novo produto” para começar."
+              : "Você ainda não cadastrou nenhuma cliente. Toque em “Nova cliente” para começar."
+            : "Nenhum cadastro encontrado para essa busca. Tente outra palavra ou limpe o filtro."}
+        </p>
       )}
     </div>
   );
