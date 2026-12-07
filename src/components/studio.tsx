@@ -87,7 +87,7 @@ export function Studio({
     } catch {
       fail("Não foi possível carregar os dados locais.");
     }
-  }, []);
+  }, [campaign, initialProduct]);
   function fail(message: string) {
     setError(true);
     setNotice(message);
