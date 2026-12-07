@@ -245,7 +245,7 @@ export function CommercialCalendar({
                 {p.name}
               </label>
             ))}
-            {!catalog.length && <p className="text-sm">Nenhum produto cadastrado.</p>}
+            {!catalog.length && <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para montar esta campanha.</p>}
             <label className="block text-sm">
               Meta de faturamento (R$)
               <input
