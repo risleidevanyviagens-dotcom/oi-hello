@@ -119,6 +119,12 @@ export function IndividualAccess({ users }: { users: { id: string; email: string
               {data.grants.filter((g) => g.kind === k).reduce((sum, g) => sum + g.available, 0)}
             </p>
           ))}
+          {data.grants.length === 0 && (
+            <p>
+              Você ainda não concedeu nenhum crédito para esta usuária. Preencha a
+              justificativa e toque em “Conceder créditos” para começar.
+            </p>
+          )}
           {data.grants.map((g) => (
             <div key={g.id} className={field}>
               <p>
