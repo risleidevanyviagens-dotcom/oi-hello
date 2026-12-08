@@ -582,6 +582,13 @@ function ConsumptionHistory() {
       {history && (
         <>
           <p>Total de operações registradas: {history.count}</p>
+          {history.count === 0 && (
+            <p>
+              {userId || operation || model || startDate || endDate
+                ? "Nenhuma operação registrada para esses filtros. Ajuste os filtros ou toque em “Limpar filtros” para ver todas as operações."
+                : "Ainda não há operações registradas."}
+            </p>
+          )}
           {history.rows.map((o) => (
             <div key={o.id} className="rounded-xl border border-[#F5DFE5] p-2 text-sm">
               <p>
