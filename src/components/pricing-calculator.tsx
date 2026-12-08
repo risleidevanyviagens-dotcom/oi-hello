@@ -284,7 +284,7 @@ export function PricingCalculator({
           </p>
         )}
         {!products.length && (
-          <p className="text-sm">Cadastre um produto em Meus Produtos para salvar o cálculo.</p>
+          <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para salvar o cálculo aqui.</p>
         )}
         <p className="text-xs text-[#75535e]">
           Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular
