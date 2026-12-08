@@ -263,7 +263,7 @@ export function SalesToday({
             </select>
           </label>
           <p className="font-medium">Produtos disponíveis ou sob encomenda</p>
-          {!catalog.length && <p className="text-sm">Cadastre produtos para começar.</p>}
+          {!catalog.length && <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para montar seu plano de vendas aqui.</p>}
           {catalog.map((p) => (
             <label key={p.id} className="flex gap-2">
               <input
