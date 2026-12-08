@@ -500,6 +500,11 @@ export function SalesToday({
       </section>
       <section className={panel}>
         <h2 className="text-xl font-semibold">Estratégias salvas</h2>
+        {saved.length === 0 && (
+          <p className="text-sm text-[#895A68]">
+            Você ainda não salvou nenhuma estratégia. Monte seu plano acima e toque em “Salvar estratégia” para vê-lo aqui.
+          </p>
+        )}
         {saved.map((s) => (
           <div
             key={s.id}
