@@ -1,12 +1,13 @@
 # Decisões comerciais pendentes — Criarte Vendas
 
-**Rascunho preparado em 09/12/2026 e atualizado em 09/12/2026. Decidido até agora: pagamento pelo Mercado Pago, um só plano, R$19,90 por mês, com trava de 6 meses para quem entrar no lançamento. O resto continua pendente — é só a lista de perguntas para a Risleide escolher depois. Nenhuma cobrança foi ligada.**
+**Rascunho preparado em 09/12/2026 e atualizado em 09/12/2026. Decidido até agora: pagamento pelo Mercado Pago; plano básico de R$19,90 por mês, sem limite de tempo, para todo mundo que entrar agora; plano premium virá depois, mais completo, com valor a decidir, no mesmo aplicativo (não duplicando o app). O resto continua pendente — é só a lista de perguntas para a Risleide escolher depois. Nenhuma cobrança foi ligada.**
 
 ## Decisão tomada em 09/12/2026
 
 - **Pagamento vai ser pelo Mercado Pago.** Decisão da Risleide, em 09/12/2026.
-- **Preço de lançamento: mensalidade única de R$19,90 por mês.** Decisão da Risleide, em 09/12/2026: um só plano, baratinho, para quem está começando.
-- **Quem entrar no lançamento pagando R$19,90 mantém esse valor por 6 meses.** Depois dos 6 meses, passa a pagar o preço vigente na época, porque a Risleide pretende aumentar o valor conforme deixar o aplicativo mais completo.
+- **Preço de lançamento: mensalidade de R$19,90 por mês no plano básico.** Decisão da Risleide, em 09/12/2026: um plano básico, baratinho, para quem está começando.
+- **CORREÇÃO em 09/12/2026: NÃO há mais trava de 6 meses no R$19,90.** O plano básico é R$19,90 por mês para todo mundo que entrar agora, sem limite de tempo — quem entrar agora continua nos R$19,90. A trava de 6 meses (com aumento para o preço vigente depois) foi descartada pela Risleide no mesmo dia.
+- **Plano premium virá depois, no mesmo aplicativo.** Decisão da Risleide, em 09/12/2026: depois ela vai criar um plano premium, mais completo, com outro valor ainda a decidir — no MESMO aplicativo, sem duplicar o app. Quem quiser migra para o premium; quem não quiser continua no básico de R$19,90.
 - Nenhuma conta foi criada, nenhuma credencial foi pedida e nenhuma cobrança foi ligada. A integração ainda NÃO foi implementada — este documento só registra as escolhas e o caminho.
 
 ## O que já existe hoje
@@ -18,17 +19,20 @@
 
 ## O que falta a Risleide decidir
 
-### 1. Quantos planos vai ter? — DECIDIDO em 09/12/2026: um só plano
-- Um só plano, mensalidade única de R$19,90 por mês.
-- Nome do plano: ainda não foi escolhido — PENDENTE.
+### 1. Quantos planos vai ter? — DECIDIDO em 09/12/2026: básico agora, premium depois
+- Por enquanto, um só plano: o básico, mensalidade de R$19,90 por mês.
+- Depois, um segundo plano: o premium, mais completo, com valor a decidir — no mesmo aplicativo, sem duplicar o app. Migração opcional: quem quiser vai para o premium; quem não quiser continua no básico de R$19,90.
+- Nome do plano básico: ainda não foi escolhido — PENDENTE.
+- Nome do plano premium: ainda não foi escolhido — PENDENTE.
 
-### 2. Qual o preço de cada plano? — DECIDIDO em 09/12/2026: R$19,90/mês
-- Valor mensal: R$19,90.
-- Quem entrar no lançamento pagando R$19,90 mantém esse valor por 6 meses; depois passa a pagar o preço vigente na época.
+### 2. Qual o preço de cada plano? — DECIDIDO em 09/12/2026: básico R$19,90/mês, sem limite de tempo
+- Valor mensal do básico: R$19,90, sem limite de tempo para quem entrar agora.
+- Preço do premium: não foi decidido — PENDENTE.
 - Preço anual com desconto: não foi decidido — por enquanto, só mensal. — PENDENTE.
 
 ### 3. O que cada plano libera? — PENDENTE
-- Todas as 9 ferramentas em todos os planos, ou algum plano tem menos?
+- O que o plano básico (R$19,90/mês) libera? Todas as 9 ferramentas, ou alguma fica só no premium?
+- O que o plano premium libera a mais? (Funções extras e mais créditos de IA, por exemplo.)
 - Quantos créditos de texto e de imagem por mês em cada plano? (Hoje o custo estimado é 0,5 crédito por texto e 2,0 por imagem, mas a quantidade por plano ainda não foi definida.)
 
 ### 4. Por onde vai cobrar? — DECIDIDO em 09/12/2026: Mercado Pago
