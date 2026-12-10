@@ -1,0 +1,371 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { createHmac } from "node:crypto";
+import {
+  MercadoPagoProvider,
+  configuredPaymentProvider,
+  processPaymentWebhook,
+} from "../lib/payments.server";
+import type { CheckoutOrder, PaymentLedger } from "../lib/payments.server";
+
+const ACCESS_TOKEN = "TEST-access-token";
+const WEBHOOK_SECRET = "webhook-secret";
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function signatureHeaders(dataId: string, requestId = "req-1") {
+  const ts = "1700000000";
+  const manifest = `id:${dataId};request-id:${requestId};ts:${ts};`;
+  const v1 = createHmac("sha256", WEBHOOK_SECRET).update(manifest).digest("hex");
+  const headers = new Headers();
+  headers.set("x-signature", `ts=${ts},v1=${v1}`);
+  headers.set("x-request-id", requestId);
+  return headers;
+}
+
+function webhookBody(type: string, dataId: string, id = 123) {
+  return new TextEncoder().encode(
+    JSON.stringify({ id, type, action: "created", data: { id: dataId } }),
+  );
+}
+
+const order: CheckoutOrder = {
+  reference: "cv-abcdef12-k3j9x2",
+  userId: "user-1",
+  planId: "basico",
+  amountCents: 1990,
+  currency: "BRL",
+  method: "card",
+  interval: "monthly",
+  payerEmail: "artesã@exemplo.com",
+};
+
+function providerWith(fetchFn: (input: string, init?: RequestInit) => Promise<Response>) {
+  return new MercadoPagoProvider({
+    accessToken: ACCESS_TOKEN,
+    webhookSecret: WEBHOOK_SECRET,
+    fetchFn: fetchFn as unknown as typeof fetch,
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("MercadoPagoProvider.createCheckout", () => {
+  it("creates a pending preapproval and returns init_point", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = providerWith(async (url, init) => {
+      seen.push({ url, init });
+      return jsonResponse({
+        id: "2c938084726fca480172750000000000",
+        init_point: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+        status: "pending",
+      });
+    });
+    const result = await provider.createCheckout(order, "key-1");
+    expect(result).toEqual({
+      externalId: "2c938084726fca480172750000000000",
+      url: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.url).toBe("https://api.mercadopago.com/preapproval");
+    const body = JSON.parse(String(seen[0]?.init?.body)) as Record<string, unknown>;
+    expect(body["status"]).toBe("pending");
+    expect(body["payer_email"]).toBe("artesã@exemplo.com");
+    expect(body["external_reference"]).toBe("cv-abcdef12-k3j9x2");
+    expect(body["reason"]).toBe("Plano Básico — Criarte Vendas");
+    expect(body["auto_recurring"]).toEqual({
+      frequency: 1,
+      frequency_type: "months",
+      transaction_amount: 19.9,
+      currency_id: "BRL",
+    });
+    const auth = (seen[0]?.init?.headers as Record<string, string>)["Authorization"];
+    expect(auth).toBe(`Bearer ${ACCESS_TOKEN}`);
+  });
+
+  it("requires the payer email", async () => {
+    const provider = providerWith(async () => jsonResponse({}));
+    await expect(
+      provider.createCheckout({ ...order, payerEmail: undefined }, "key-1"),
+    ).rejects.toThrow("E-mail do assinante obrigatório.");
+  });
+
+  it("rejects an invalid checkout reference", async () => {
+    const provider = providerWith(async () => jsonResponse({}));
+    await expect(
+      provider.createCheckout({ ...order, reference: "inválido com espaços" }, "key-1"),
+    ).rejects.toThrow("Referência do pedido inválida.");
+  });
+
+  it("throws on a Mercado Pago error without leaking the token", async () => {
+    const provider = providerWith(async () =>
+      jsonResponse({ message: "invalid payer email" }, 400),
+    );
+    await expect(provider.createCheckout(order, "key-1")).rejects.toThrow(
+      "Mercado Pago (400): invalid payer email",
+    );
+  });
+});
+
+describe("MercadoPagoProvider lifecycle", () => {
+  it("cancels with PUT status canceled", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = providerWith(async (url, init) => {
+      seen.push({ url, init });
+      return jsonResponse({ id: "pre-1", status: "canceled" });
+    });
+    await provider.cancelSubscription("pre-1", "cancel-1");
+    expect(seen[0]?.url).toBe("https://api.mercadopago.com/preapproval/pre-1");
+    expect(seen[0]?.init?.method).toBe("PUT");
+    expect(JSON.parse(String(seen[0]?.init?.body))).toEqual({ status: "canceled" });
+  });
+
+  it("refunds with the idempotency key and decimal amount", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = providerWith(async (url, init) => {
+      seen.push({ url, init });
+      return jsonResponse({ id: "ref-1", status: "approved" });
+    });
+    await provider.refund("pay-1", 1990, "refund-1");
+    expect(seen[0]?.url).toBe("https://api.mercadopago.com/v1/payments/pay-1/refunds");
+    expect(seen[0]?.init?.method).toBe("POST");
+    expect(JSON.parse(String(seen[0]?.init?.body))).toEqual({ amount: 19.9 });
+    // Headers são normalizados para minúsculas por `Headers` dentro de `mp()`.
+    expect((seen[0]?.init?.headers as Record<string, string>)["x-idempotency-key"]).toBe(
+      "refund-1",
+    );
+  });
+
+  it("returns the checkout URL again while pending, null otherwise", async () => {
+    const provider = providerWith(async () =>
+      jsonResponse({ id: "pre-1", status: "pending", init_point: "https://mp/checkout" }),
+    );
+    expect(await provider.getCheckoutUrl?.("pre-1")).toBe("https://mp/checkout");
+    const authorized = providerWith(async () =>
+      jsonResponse({ id: "pre-1", status: "authorized" }),
+    );
+    expect(await authorized.getCheckoutUrl?.("pre-1")).toBeNull();
+  });
+});
+
+describe("MercadoPagoProvider.verifyWebhook", () => {
+  function providerForResources(resources: Record<string, unknown>) {
+    return providerWith(async (url) => {
+      const path = url.replace("https://api.mercadopago.com", "");
+      const resource = resources[path];
+      if (resource === undefined) return jsonResponse({ message: "not found" }, 404);
+      return jsonResponse(resource);
+    });
+  }
+
+  it("accepts a valid subscription_preapproval notification", async () => {
+    const provider = providerForResources({
+      "/preapproval/pre-1": {
+        id: "pre-1",
+        status: "authorized",
+        last_modified: "2027-01-01T00:00:00Z",
+      },
+    });
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      signatureHeaders("pre-1"),
+    );
+    expect(event).toMatchObject({
+      kind: "subscription.authorized",
+      externalSubscriptionId: "pre-1",
+    });
+  });
+
+  it("maps a canceled preapproval to subscription.cancelled", async () => {
+    const provider = providerForResources({
+      "/preapproval/pre-1": {
+        id: "pre-1",
+        status: "canceled",
+        last_modified: "2027-01-02T00:00:00Z",
+      },
+    });
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      signatureHeaders("pre-1"),
+    );
+    expect(event).toMatchObject({
+      kind: "subscription.cancelled",
+      externalSubscriptionId: "pre-1",
+    });
+  });
+
+  it("maps an approved authorized payment to payment.confirmed", async () => {
+    const provider = providerForResources({
+      "/authorized_payments/inv-1": {
+        id: 100,
+        preapproval_id: "pre-1",
+        transaction_amount: 19.9,
+        currency_id: "BRL",
+        date_created: "2027-01-01T00:00:00Z",
+        payment: { id: 555, status: "approved" },
+      },
+    });
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_authorized_payment", "inv-1"),
+      signatureHeaders("inv-1"),
+    );
+    expect(event).toMatchObject({
+      kind: "payment.confirmed",
+      externalSubscriptionId: "pre-1",
+      externalPaymentId: "555",
+      amountCents: 1990,
+      currency: "BRL",
+    });
+  });
+
+  it("maps a rejected authorized payment to payment.failed", async () => {
+    const provider = providerForResources({
+      "/authorized_payments/inv-2": {
+        id: 101,
+        preapproval_id: "pre-1",
+        transaction_amount: "19.90",
+        currency_id: "BRL",
+        date_created: "2027-01-01T00:00:00Z",
+        payment: { id: 556, status: "rejected" },
+      },
+    });
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_authorized_payment", "inv-2"),
+      signatureHeaders("inv-2"),
+    );
+    expect(event).toMatchObject({
+      kind: "payment.failed",
+      externalSubscriptionId: "pre-1",
+      externalPaymentId: "556",
+    });
+  });
+
+  it("rejects a forged signature", async () => {
+    const provider = providerForResources({
+      "/preapproval/pre-1": { id: "pre-1", status: "authorized" },
+    });
+    const headers = new Headers();
+    headers.set("x-signature", "ts=1700000000,v1=00000000000000000000000000000000");
+    headers.set("x-request-id", "req-1");
+    await expect(
+      provider.verifyWebhook(webhookBody("subscription_preapproval", "pre-1"), headers),
+    ).rejects.toThrow("Assinatura da notificação inválida.");
+  });
+
+  it("refuses verification without the webhook secret", async () => {
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: null,
+    });
+    await expect(
+      provider.verifyWebhook(
+        webhookBody("subscription_preapproval", "pre-1"),
+        signatureHeaders("pre-1"),
+      ),
+    ).rejects.toThrow("Segredo do webhook");
+  });
+
+  it("rejects an unknown notification type", async () => {
+    const provider = providerForResources({});
+    await expect(
+      provider.verifyWebhook(webhookBody("unknown_topic", "x-1"), signatureHeaders("x-1")),
+    ).rejects.toThrow("não suportado");
+  });
+
+  it("maps an approved payment topic by external reference", async () => {
+    const provider = providerForResources({
+      "/v1/payments/pay-9": {
+        id: 999,
+        status: "approved",
+        transaction_amount: 19.9,
+        currency_id: "BRL",
+        date_approved: "2027-01-01T00:00:00Z",
+        external_reference: "cv-abcdef12-k3j9x2",
+      },
+    });
+    const event = await provider.verifyWebhook(
+      webhookBody("payment", "pay-9"),
+      signatureHeaders("pay-9"),
+    );
+    expect(event).toMatchObject({
+      kind: "payment.confirmed",
+      externalSubscriptionId: "cv-abcdef12-k3j9x2",
+      externalPaymentId: "999",
+      amountCents: 1990,
+    });
+  });
+});
+
+describe("configuredPaymentProvider", () => {
+  it("returns null without an access token", () => {
+    delete process.env["MERCADO_PAGO_ACCESS_TOKEN"];
+    expect(configuredPaymentProvider()).toBeNull();
+  });
+
+  it("returns the Mercado Pago provider with a token", () => {
+    vi.stubEnv("MERCADO_PAGO_ACCESS_TOKEN", "TEST-token");
+    vi.stubEnv("MERCADO_PAGO_WEBHOOK_SECRET", "secret");
+    const provider = configuredPaymentProvider();
+    expect(provider?.id).toBe("mercado-pago");
+    expect(provider?.capabilities).toEqual({
+      pix: false,
+      card: true,
+      recurringPix: false,
+      recurringCard: true,
+      refunds: true,
+      coupons: true,
+    });
+  });
+});
+
+describe("processPaymentWebhook with Mercado Pago", () => {
+  it("returns 200 applied for a verified notification", async () => {
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+      fetchFn: (async () =>
+        jsonResponse({
+          id: "pre-1",
+          status: "authorized",
+          last_modified: "2027-01-01T00:00:00Z",
+        })) as unknown as typeof fetch,
+    });
+    const ledger: PaymentLedger = {
+      applyVerifiedEvent: vi.fn(async () => "applied" as const),
+    };
+    const result = await processPaymentWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      signatureHeaders("pre-1"),
+      provider,
+      ledger,
+    );
+    expect(result).toEqual({ status: 200, result: "applied" });
+  });
+
+  it("returns 401 for a forged notification before the ledger", async () => {
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+      fetchFn: (async () => jsonResponse({})) as unknown as typeof fetch,
+    });
+    const ledger: PaymentLedger = {
+      applyVerifiedEvent: vi.fn(async () => "applied" as const),
+    };
+    const headers = new Headers();
+    headers.set("x-signature", "ts=1,v1=00");
+    const result = await processPaymentWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      headers,
+      provider,
+      ledger,
+    );
+    expect(result.status).toBe(401);
+    expect(ledger.applyVerifiedEvent).not.toHaveBeenCalled();
+  });
+});

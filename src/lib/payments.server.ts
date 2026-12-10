@@ -12,6 +12,8 @@ export const paymentEventSchema = z
       "payment.confirmed",
       "payment.failed",
       "subscription.cancelled",
+      "subscription.authorized",
+      "subscription.paused",
       "refund.confirmed",
       "chargeback.confirmed",
     ]),
@@ -49,6 +51,7 @@ export type CheckoutOrder = {
   currency: "BRL";
   method: PaymentMethod;
   interval: "monthly" | "quarterly" | "semiannual" | "annual";
+  payerEmail?: string;
 };
 export interface PaymentProvider {
   readonly id: string;
@@ -65,6 +68,8 @@ export interface PaymentProvider {
     order: CheckoutOrder,
     idempotencyKey: string,
   ): Promise<{ externalId: string; url: string }>;
+  // Returns the checkout URL again while the subscription is still pending, else null.
+  getCheckoutUrl?(externalId: string): Promise<string | null>;
   cancelSubscription(externalId: string, idempotencyKey: string): Promise<void>;
   refund(externalPaymentId: string, amountCents: number, idempotencyKey: string): Promise<void>;
   // Verify authenticity using raw bytes and provider-specific credentials BEFORE normalizing.
@@ -78,9 +83,6 @@ export interface PaymentLedger {
     providerId: string,
     event: PaymentEvent,
   ): Promise<"applied" | "duplicate" | "review">;
-}
-export function configuredPaymentProvider(): PaymentProvider | null {
-  return null;
 }
 export async function processPaymentWebhook(
   raw: Uint8Array,
@@ -107,4 +109,459 @@ export async function processPaymentWebhook(
   } catch {
     return { status: 503 as const, result: "retry" };
   }
+}
+
+// --- Mercado Pago (Assinaturas / PreApproval) ---
+// Documentação oficial consultada em 10/12/2026 (API de Assinaturas e Webhooks):
+// - Criar assinatura: POST https://api.mercadopago.com/preapproval
+//   (sem plano: reason, external_reference, payer_email, auto_recurring, back_url,
+//   status "pending" para o fluxo com redirecionamento ao init_point).
+// - Consultar assinatura: GET /preapproval/{id}; cancelar/pausar: PUT /preapproval/{id}
+//   com {"status": "canceled"} ou {"status": "paused"}.
+// - Cobrança recorrente: GET /authorized_payments/{id}.
+// - Reembolso: POST /v1/payments/{id}/refunds com X-Idempotency-Key.
+// - Webhook: o cabeçalho x-signature traz "ts=...,v1=..."; v1 é o HMAC-SHA256 do
+//   segredo do webhook sobre "id:{data.id};request-id:{x-request-id};ts:{ts};"
+//   (partes ausentes são omitidas). A notificação só traz tipo e id do recurso;
+//   o recurso é sempre buscado na API — nunca se confia só no corpo do aviso.
+// - Para assinaturas, a URL de notificação é informada na criação da pré-aprovação
+//   (notification_url), não no painel. Ela é opcional aqui e só é enviada quando
+//   a variável MERCADO_PAGO_NOTIFICATION_URL estiver configurada (depois da
+//   publicação do aplicativo, com a usuária).
+
+const MERCADO_PAGO_API = "https://api.mercadopago.com";
+
+const planReasons: Record<string, string> = {
+  basico: "Plano Básico — Criarte Vendas",
+};
+
+const intervalRecurrence: Record<
+  CheckoutOrder["interval"],
+  { frequency: number; frequency_type: "months" }
+> = {
+  monthly: { frequency: 1, frequency_type: "months" },
+  quarterly: { frequency: 3, frequency_type: "months" },
+  semiannual: { frequency: 6, frequency_type: "months" },
+  annual: { frequency: 12, frequency_type: "months" },
+};
+
+function toDecimalAmount(amountCents: number): number {
+  return amountCents / 100;
+}
+
+function toCents(amount: unknown): number | null {
+  const value = typeof amount === "string" ? Number(amount) : amount;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function addMonthsIso(iso: string, months: number): string {
+  const date = new Date(iso);
+  const next = new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth() + months,
+      date.getUTCDate(),
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ),
+  );
+  return next.toISOString();
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await globalThis.crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await globalThis.crypto.subtle.sign("HMAC", key, encoder.encode(message));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type PreapprovalStatus = "pending" | "authorized" | "paused" | "canceled" | "unknown";
+
+function normalizePreapprovalStatus(status: unknown): PreapprovalStatus {
+  if (status === "pending" || status === "authorized" || status === "paused") return status;
+  if (status === "canceled" || status === "cancelled") return "canceled";
+  return "unknown";
+}
+
+export type MercadoPagoConfig = {
+  accessToken: string;
+  webhookSecret: string | null;
+  notificationUrl?: string;
+  backUrl?: string;
+  fetchFn?: typeof fetch;
+};
+
+export class MercadoPagoProvider implements PaymentProvider {
+  readonly id = "mercado-pago";
+  readonly capabilities = {
+    pix: false,
+    card: true,
+    recurringPix: false,
+    recurringCard: true,
+    refunds: true,
+    coupons: true,
+  } as const;
+  private readonly accessToken: string;
+  private readonly webhookSecret: string | null;
+  private readonly notificationUrl?: string;
+  private readonly backUrl?: string;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(config: MercadoPagoConfig) {
+    if (!config.accessToken.trim()) throw Error("Access Token do Mercado Pago ausente.");
+    this.accessToken = config.accessToken;
+    this.webhookSecret = config.webhookSecret;
+    this.notificationUrl = config.notificationUrl;
+    this.backUrl = config.backUrl;
+    this.fetchFn = config.fetchFn ?? globalThis.fetch;
+  }
+
+  private async mp(path: string, init: RequestInit): Promise<Record<string, unknown>> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.accessToken}`,
+      "Content-Type": "application/json",
+    };
+    if (init.headers) {
+      new Headers(init.headers).forEach((value, key) => {
+        headers[key] = value;
+      });
+    }
+    const response = await this.fetchFn(`${MERCADO_PAGO_API}${path}`, { ...init, headers });
+    const data: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const message =
+        isRecord(data) && typeof data.message === "string"
+          ? data.message
+          : `HTTP ${response.status}`;
+      throw Error(`Mercado Pago (${response.status}): ${message}`);
+    }
+    if (!isRecord(data)) throw Error("Resposta inesperada do Mercado Pago.");
+    return data;
+  }
+
+  async createCheckout(order: CheckoutOrder, _idempotencyKey: string) {
+    if (order.currency !== "BRL") throw Error("Moeda não suportada.");
+    if (!order.payerEmail?.trim()) throw Error("E-mail do assinante obrigatório.");
+    if (!/^[A-Za-z0-9-_]{1,64}$/.test(order.reference))
+      throw Error("Referência do pedido inválida.");
+    const recurrence = intervalRecurrence[order.interval];
+    const body: Record<string, unknown> = {
+      reason: planReasons[order.planId] ?? "Assinatura Criarte Vendas",
+      external_reference: order.reference,
+      payer_email: order.payerEmail,
+      auto_recurring: {
+        frequency: recurrence.frequency,
+        frequency_type: recurrence.frequency_type,
+        transaction_amount: toDecimalAmount(order.amountCents),
+        currency_id: "BRL",
+      },
+      status: "pending",
+    };
+    if (this.backUrl) body["back_url"] = this.backUrl;
+    if (this.notificationUrl) body["notification_url"] = this.notificationUrl;
+    const data = await this.mp("/preapproval", { method: "POST", body: JSON.stringify(body) });
+    const externalId = typeof data["id"] === "string" ? data["id"] : String(data["id"] ?? "");
+    const url = typeof data["init_point"] === "string" ? data["init_point"] : "";
+    if (!externalId || !url) throw Error("Resposta incompleta do Mercado Pago.");
+    return { externalId, url };
+  }
+
+  async getCheckoutUrl(externalId: string): Promise<string | null> {
+    const data = await this.mp(`/preapproval/${encodeURIComponent(externalId)}`, {
+      method: "GET",
+    });
+    if (data["status"] !== "pending") return null;
+    return typeof data["init_point"] === "string" ? data["init_point"] : null;
+  }
+
+  async cancelSubscription(externalId: string, _idempotencyKey: string): Promise<void> {
+    await this.mp(`/preapproval/${encodeURIComponent(externalId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ status: "canceled" }),
+    });
+  }
+
+  async refund(
+    externalPaymentId: string,
+    amountCents: number,
+    idempotencyKey: string,
+  ): Promise<void> {
+    await this.mp(`/v1/payments/${encodeURIComponent(externalPaymentId)}/refunds`, {
+      method: "POST",
+      headers: { "X-Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ amount: toDecimalAmount(amountCents) }),
+    });
+  }
+
+  async verifyWebhook(raw: Uint8Array, headers: Headers): Promise<unknown> {
+    if (!this.webhookSecret) throw Error("Segredo do webhook do Mercado Pago não configurado.");
+    const text = new TextDecoder().decode(raw);
+    let body: unknown;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      throw Error("Corpo da notificação inválido.");
+    }
+    if (!isRecord(body) || typeof body["type"] !== "string") throw Error("Notificação inválida.");
+    const dataId = isRecord(body["data"]) ? body["data"]["id"] : undefined;
+    const resourceId =
+      typeof dataId === "string" || typeof dataId === "number" ? String(dataId) : "";
+    if (!resourceId) throw Error("Notificação sem identificador do recurso.");
+    const signature = headers.get("x-signature") ?? "";
+    const parts = new Map<string, string>(
+      signature.split(",").map((part): [string, string] => {
+        const [key, ...rest] = part.split("=");
+        return [key?.trim() ?? "", rest.join("=").trim()];
+      }),
+    );
+    const ts = parts.get("ts") ?? "";
+    const v1 = parts.get("v1") ?? "";
+    if (!ts || !v1) throw Error("Assinatura da notificação ausente.");
+    const requestId = headers.get("x-request-id") ?? "";
+    const manifest =
+      `id:${resourceId};` + (requestId ? `request-id:${requestId};` : "") + `ts:${ts};`;
+    const expected = await hmacSha256Hex(this.webhookSecret, manifest);
+    if (!timingSafeEqual(expected.toLowerCase(), v1.toLowerCase()))
+      throw Error("Assinatura da notificação inválida.");
+    const notificationId =
+      typeof body["id"] === "number" || typeof body["id"] === "string"
+        ? String(body["id"])
+        : `${body["type"]}:${resourceId}`;
+    const eventId = `mercadopago:${notificationId}`;
+    switch (body["type"]) {
+      case "subscription_preapproval":
+        return this.normalizePreapproval(eventId, resourceId);
+      case "subscription_authorized_payment":
+        return this.normalizeAuthorizedPayment(eventId, resourceId);
+      case "payment":
+        return this.normalizePayment(eventId, resourceId);
+      case "topic_claims_integration_wh":
+        return this.normalizeChargeback(eventId, resourceId);
+      default:
+        throw Error(`Tipo de notificação não suportado: ${body["type"]}.`);
+    }
+  }
+
+  private async normalizePreapproval(eventId: string, preapprovalId: string) {
+    const data = await this.mp(`/preapproval/${encodeURIComponent(preapprovalId)}`, {
+      method: "GET",
+    });
+    const externalId =
+      typeof data["id"] === "string" ? data["id"] : String(data["id"] ?? preapprovalId);
+    const occurredAt =
+      typeof data["last_modified"] === "string" ? data["last_modified"] : new Date().toISOString();
+    const status = normalizePreapprovalStatus(data["status"]);
+    if (status === "unknown") throw Error("Status de assinatura desconhecido.");
+    if (status === "canceled") {
+      return {
+        eventId,
+        externalSubscriptionId: externalId,
+        occurredAt,
+        kind: "subscription.cancelled",
+      } as const;
+    }
+    if (status === "paused") {
+      return {
+        eventId,
+        externalSubscriptionId: externalId,
+        occurredAt,
+        kind: "subscription.paused",
+      } as const;
+    }
+    // "authorized" ou "pending": a autorização em si não libera acesso. A liberação
+    // acontece quando o pagamento da mensalidade é confirmado (authorized_payment).
+    return {
+      eventId,
+      externalSubscriptionId: externalId,
+      occurredAt,
+      kind: "subscription.authorized",
+    } as const;
+  }
+
+  private async normalizeAuthorizedPayment(eventId: string, invoiceId: string) {
+    const invoice = await this.mp(`/authorized_payments/${encodeURIComponent(invoiceId)}`, {
+      method: "GET",
+    });
+    const preapprovalId =
+      typeof invoice["preapproval_id"] === "string" ? invoice["preapproval_id"] : "";
+    if (!preapprovalId) throw Error("Pagamento autorizado sem assinatura.");
+    const payment = isRecord(invoice["payment"]) ? invoice["payment"] : null;
+    const paymentStatus = payment?.["status"];
+    const occurredAt =
+      typeof invoice["date_created"] === "string"
+        ? invoice["date_created"]
+        : new Date().toISOString();
+    const amountCents = toCents(invoice["transaction_amount"]);
+    const externalPaymentId =
+      payment && (typeof payment["id"] === "string" || typeof payment["id"] === "number")
+        ? String(payment["id"])
+        : undefined;
+    if (paymentStatus === "approved") {
+      if (amountCents === null || invoice["currency_id"] !== "BRL" || !externalPaymentId)
+        throw Error("Pagamento autorizado incompleto.");
+      return {
+        eventId,
+        externalSubscriptionId: preapprovalId,
+        externalPaymentId,
+        occurredAt,
+        kind: "payment.confirmed",
+        amountCents,
+        currency: "BRL",
+        periodStart: occurredAt,
+        periodEnd: addMonthsIso(occurredAt, 1),
+      } as const;
+    }
+    if (paymentStatus === "rejected") {
+      return {
+        eventId,
+        externalSubscriptionId: preapprovalId,
+        externalPaymentId,
+        occurredAt,
+        kind: "payment.failed",
+        ...(amountCents !== null && invoice["currency_id"] === "BRL"
+          ? { amountCents, currency: "BRL" as const }
+          : {}),
+      } as const;
+    }
+    // Sem resultado final (ex.: pendente): devolve erro para o Mercado Pago tentar
+    // de novo quando o resultado existir, em vez de registrar um resultado errado.
+    throw Error("Pagamento autorizado ainda sem resultado final.");
+  }
+
+  private async normalizePayment(eventId: string, paymentId: string) {
+    const payment = await this.mp(`/v1/payments/${encodeURIComponent(paymentId)}`, {
+      method: "GET",
+    });
+    const status = payment["status"];
+    const occurredAt =
+      typeof payment["date_approved"] === "string"
+        ? payment["date_approved"]
+        : typeof payment["date_created"] === "string"
+          ? payment["date_created"]
+          : new Date().toISOString();
+    const amountCents = toCents(payment["transaction_amount"]);
+    const externalReference =
+      typeof payment["external_reference"] === "string" ? payment["external_reference"] : "";
+    const externalPaymentId =
+      typeof payment["id"] === "string" || typeof payment["id"] === "number"
+        ? String(payment["id"])
+        : paymentId;
+    if (status === "approved") {
+      if (amountCents === null || payment["currency_id"] !== "BRL")
+        throw Error("Pagamento incompleto.");
+      return {
+        eventId,
+        externalSubscriptionId: externalReference,
+        externalPaymentId,
+        occurredAt,
+        kind: "payment.confirmed",
+        amountCents,
+        currency: "BRL",
+        periodStart: occurredAt,
+        periodEnd: addMonthsIso(occurredAt, 1),
+      } as const;
+    }
+    if (status === "refunded") {
+      const refunds = await this.mp(`/v1/payments/${encodeURIComponent(paymentId)}/refunds`, {
+        method: "GET",
+      });
+      const list = Array.isArray(refunds)
+        ? refunds
+        : Array.isArray(refunds["results"])
+          ? (refunds["results"] as unknown[])
+          : [];
+      const latest = list.find((item) => isRecord(item) && item["id"] !== undefined);
+      if (!latest || !isRecord(latest)) throw Error("Reembolso não localizado.");
+      const refundAmount = toCents(latest["amount"]);
+      const refundId =
+        typeof latest["id"] === "string" || typeof latest["id"] === "number"
+          ? String(latest["id"])
+          : "";
+      if (refundAmount === null || !refundId) throw Error("Reembolso incompleto.");
+      return {
+        eventId,
+        externalSubscriptionId: externalReference,
+        externalPaymentId,
+        occurredAt,
+        kind: "refund.confirmed",
+        amountCents: refundAmount,
+        currency: "BRL",
+        externalRefundId: refundId,
+      } as const;
+    }
+    if (status === "cancelled" || status === "rejected") {
+      return {
+        eventId,
+        externalSubscriptionId: externalReference,
+        externalPaymentId,
+        occurredAt,
+        kind: "payment.failed",
+      } as const;
+    }
+    throw Error("Pagamento ainda sem resultado final.");
+  }
+
+  private async normalizeChargeback(eventId: string, caseId: string) {
+    const chargeback = await this.mp(`/v1/chargebacks/${encodeURIComponent(caseId)}`, {
+      method: "GET",
+    });
+    const paymentId = chargeback["payment_id"];
+    if (typeof paymentId !== "string" && typeof paymentId !== "number")
+      throw Error("Estorno sem pagamento.");
+    const payment = await this.mp(`/v1/payments/${encodeURIComponent(String(paymentId))}`, {
+      method: "GET",
+    });
+    const amountCents = toCents(payment["transaction_amount"]);
+    const externalReference =
+      typeof payment["external_reference"] === "string" ? payment["external_reference"] : "";
+    const occurredAt =
+      typeof payment["date_created"] === "string"
+        ? payment["date_created"]
+        : new Date().toISOString();
+    if (amountCents === null || payment["currency_id"] !== "BRL")
+      throw Error("Estorno incompleto.");
+    return {
+      eventId,
+      externalSubscriptionId: externalReference,
+      externalPaymentId: String(paymentId),
+      occurredAt,
+      kind: "chargeback.confirmed",
+      amountCents,
+      currency: "BRL",
+    } as const;
+  }
+}
+
+// Sem Access Token não há provedor: nenhuma cobrança é iniciada e nenhum aviso é
+// aceito. O segredo do webhook é obrigatório só para verificar avisos; sem ele,
+// criar assinaturas continua possível, mas nenhum aviso é aceito (falha segura).
+export function configuredPaymentProvider(): PaymentProvider | null {
+  const accessToken = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
+  if (!accessToken) return null;
+  return new MercadoPagoProvider({
+    accessToken,
+    webhookSecret: process.env["MERCADO_PAGO_WEBHOOK_SECRET"] ?? null,
+    notificationUrl: process.env["MERCADO_PAGO_NOTIFICATION_URL"],
+    backUrl: process.env["MERCADO_PAGO_BACK_URL"],
+  });
 }
