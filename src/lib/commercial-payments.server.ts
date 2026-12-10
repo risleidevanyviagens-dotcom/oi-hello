@@ -1,19 +1,15 @@
-export type PaymentEvent = {
-  eventId: string;
-  subscriptionId: string;
-  paymentId: string;
-  status: "paid" | "failed" | "refunded" | "chargeback";
-  amountCents: number;
-  currency: "BRL";
-  occurredAt: string;
-};
-
-// A future adapter must authenticate webhooks before returning a normalized event.
-export interface PaymentProvider {
-  verifyWebhook(rawBody: string, signature: string): Promise<PaymentEvent>;
-}
-
-// No provider is authorized. Never accept an unsigned event or initiate a charge.
-export function configuredPaymentProvider(): PaymentProvider | null {
-  return null;
-}
+// DEPRECADO — não usar em código novo.
+//
+// Este arquivo existia como um segundo adaptador de pagamento (só com
+// `configuredPaymentProvider()` retornando null). O adaptador canônico é
+// `./payments.server` (Mercado Pago, com `MercadoPagoProvider`). Não criar um
+// terceiro adaptador: importar sempre de lá. Este arquivo só reexporta o
+// canônico para não quebrar imports antigos.
+export { configuredPaymentProvider, processPaymentWebhook } from "./payments.server";
+export type {
+  CheckoutOrder,
+  PaymentEvent,
+  PaymentLedger,
+  PaymentMethod,
+  PaymentProvider,
+} from "./payments.server";
