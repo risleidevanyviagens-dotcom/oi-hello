@@ -17,11 +17,11 @@ DECLARE
   used bigint;
 BEGIN
   IF _user IS NULL OR _request IS NULL OR _kind IS NULL OR _operation IS NULL
-    OR _kind IS DISTINCT FROM CASE
+    OR _kind IS DISTINCT FROM (CASE
       WHEN _operation IN ('offers','messages','sales-today','calendar') THEN 'text'
       WHEN _operation = 'image-edit' THEN 'imageEdit'
       WHEN _operation IN ('image-banner','image-social') THEN 'imageCreate'
-      ELSE NULL END
+      ELSE NULL END)
   THEN
     RETURN QUERY SELECT NULL::uuid, NULL::text, 'invalid_operation'::text; RETURN;
   END IF;
