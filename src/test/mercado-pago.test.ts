@@ -383,3 +383,36 @@ describe("processPaymentWebhook with Mercado Pago", () => {
     expect(ledger.applyVerifiedEvent).not.toHaveBeenCalled();
   });
 });
+
+// Regressão (teste ao vivo 10/12/2026): no Cloudflare Workers, o `fetch`
+// nativo lança "Illegal invocation" quando chamado como método de um objeto
+// (`this.fetchFn(...)`), porque o `this` deixa de ser o global. Em Node/Bun
+// isso funciona, por isso os testes locais não pegavam o erro — o botão
+// "Assinar plano básico" falhava só na prévia. O provedor deve chamar o
+// `fetch` padrão com o `this` global (amarrado no construtor).
+describe("MercadoPagoProvider default fetch (Cloudflare Workers)", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("calls the default fetch with the global `this` (not the provider)", async () => {
+    globalThis.fetch = async function (this: unknown) {
+      // Se o `this` for a instância do provedor (e não o global), o `fetch`
+      // nativo do Cloudflare Workers lança "Illegal invocation".
+      expect(this).toBe(globalThis);
+      return jsonResponse({
+        id: "2c938084726fca480172750000000000",
+        init_point: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+        status: "pending",
+      });
+    } as unknown as typeof fetch;
+    // Sem fetchFn: usa o `fetch` padrão, como em produção.
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+    });
+    const result = await provider.createCheckout(order, "key-1");
+    expect(result.url).toContain("mercadopago.com.br");
+  });
+});

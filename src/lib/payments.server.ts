@@ -233,7 +233,11 @@ export class MercadoPagoProvider implements PaymentProvider {
     this.webhookSecret = config.webhookSecret;
     this.notificationUrl = config.notificationUrl;
     this.backUrl = config.backUrl;
-    this.fetchFn = config.fetchFn ?? globalThis.fetch;
+    // O `fetch` nativo do Cloudflare Workers exige `this` global: chamá-lo
+    // como método (`this.fetchFn(...)`) lança "Illegal invocation" no Worker
+    // (em Node/Bun funciona, por isso os testes locais não pegavam o erro).
+    // Amarrar ao global aqui protege todas as chamadas da API.
+    this.fetchFn = config.fetchFn ?? globalThis.fetch.bind(globalThis);
   }
 
   private async mp(path: string, init: RequestInit): Promise<Record<string, unknown>> {
