@@ -129,6 +129,52 @@ export const startSubscription = createServerFn({ method: "POST" })
     return { checkoutUrl: checkout.url, resumed: false } as const;
   });
 
+// Sincronização por demanda: consulta o estado atual da assinatura no
+// Mercado Pago e aplica o evento no livro-caixa, quando houver algo a
+// aplicar. Nunca lança exceção: qualquer falha (provedor, API, banco)
+// devolve "unavailable" e a Minha Conta continua mostrando "Aguardando
+// confirmação". O evento aplicado vem da busca na API (o `signatureVerified`
+// é false porque não houve HMAC — a confiança vem do recurso buscado).
+export const syncSubscription = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { configuredPaymentProvider } = await import("./payments.server");
+    const { commercialLedger } = await import("./commercial-ledger.server");
+    const { decideSyncSubscription } = await import("./commercial-checkout.server");
+    const { supabaseAdmin } = await import("../integrations/supabase/client.server");
+    try {
+      const { data: existing, error } = await supabaseAdmin
+        .from("commercial_subscriptions")
+        .select("id,status,period_end,provider_subscription_id,cancel_at_period_end")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) return { synced: false, reason: "unavailable" } as const;
+      const decision = decideSyncSubscription(existing);
+      if (decision.action === "no-subscription")
+        return { synced: false, reason: "no-subscription" } as const;
+      if (decision.action === "already-active")
+        return { synced: false, reason: "already-active" } as const;
+      if (decision.action === "no-provider-subscription")
+        return { synced: false, reason: "no-provider-subscription" } as const;
+      const externalId = existing?.provider_subscription_id;
+      if (!externalId) return { synced: false, reason: "no-provider-subscription" } as const;
+      const provider = configuredPaymentProvider();
+      if (!provider || !provider.fetchSubscriptionEvent)
+        return { synced: false, reason: "unavailable" } as const;
+      const event = await provider.fetchSubscriptionEvent(externalId);
+      if (!event) return { synced: false, reason: "waiting" } as const;
+      const result = await commercialLedger.applyVerifiedEvent(provider.id, event, {
+        signatureVerified: false,
+      });
+      return { synced: true, result } as const;
+    } catch {
+      return { synced: false, reason: "unavailable" } as const;
+    }
+  });
+
 // Cancela ao fim do período: o acesso pago é preservado até period_end. O
 // cancelamento é feito primeiro no Mercado Pago (para não continuar cobrando)
 // e só depois marcado aqui; se o provedor falhar, nada é marcado.

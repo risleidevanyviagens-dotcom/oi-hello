@@ -214,6 +214,18 @@ describe("applyVerifiedEvent — payment.confirmed", () => {
     expect(store.subscriptionEvents).toHaveLength(1);
   });
 
+  it("dedupes a sync eventId the same way (sync + webhook do not double-apply)", async () => {
+    const store = new MemoryStore();
+    store.subscriptions.set("sub-1", subscription());
+    const syncEvent = confirmedEvent({
+      eventId: "mercadopago:sync-authorized-payment:555",
+    });
+    expect(await applyVerifiedEvent(syncEvent, store)).toBe("applied");
+    expect(await applyVerifiedEvent(syncEvent, store)).toBe("duplicate");
+    expect(store.payments.size).toBe(1);
+    expect(store.subscriptionEvents).toHaveLength(1);
+  });
+
   it("resumes after a crash between payment insert and marking processed", async () => {
     const store = new MemoryStore();
     store.subscriptions.set("sub-1", subscription());

@@ -11,7 +11,11 @@ import { emptyProfile, readProfile, saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
 import { getAccountConsumption } from "../lib/account-consumption";
 import { getAccountSubscription } from "../lib/account-subscription";
-import { cancelSubscription, startSubscription } from "../lib/commercial-checkout";
+import {
+  cancelSubscription,
+  startSubscription,
+  syncSubscription,
+} from "../lib/commercial-checkout";
 import { AdminPanel } from "./admin-panel";
 const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
 const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
@@ -390,6 +394,30 @@ function AccountSubscription() {
       active = false;
     };
   }, []);
+
+  // Sincronização por demanda: quando a assinatura está pendente (a usuária
+  // voltou do checkout do Mercado Pago), consulta o estado dela no provedor
+  // uma vez ao montar e recarrega o dado. Idempotente via dedupe do
+  // livro-caixa, então a invocação dupla do StrictMode é segura. Se a
+  // sincronização falhar de forma segura, a tela continua mostrando
+  // "Aguardando confirmação".
+  const [syncTried, setSyncTried] = useState(false);
+  useEffect(() => {
+    if (data?.status !== "pending" || syncTried) return;
+    let active = true;
+    setSyncTried(true);
+    void syncSubscription()
+      .then(() => getAccountSubscription())
+      .then((result) => {
+        if (active) setData(result);
+      })
+      .catch(() => {
+        // Falha segura: nada a fazer — a tela segue "Aguardando confirmação".
+      });
+    return () => {
+      active = false;
+    };
+  }, [data?.status, syncTried]);
 
   function friendlyError(e: unknown, fallback: string) {
     return e instanceof Error && e.message ? e.message : fallback;

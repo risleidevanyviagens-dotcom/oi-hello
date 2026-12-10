@@ -25,6 +25,24 @@ export type ResumeDecision =
   | { action: "waiting" }
   | { action: "create" };
 
+export type SyncDecision =
+  | { action: "sync" }
+  | { action: "no-subscription" }
+  | { action: "already-active" }
+  | { action: "no-provider-subscription" };
+
+// Decide se vale buscar o estado da assinatura no provedor:
+// - sem assinatura registrada: nada a sincronizar;
+// - ativa: já está liberada, não precisa buscar;
+// - sem pré-aprovação no provedor: não há o que consultar;
+// - qualquer outro estado com pré-aprovação: buscar.
+export function decideSyncSubscription(existing: ExistingSubscription | null): SyncDecision {
+  if (!existing) return { action: "no-subscription" };
+  if (existing.status === "active") return { action: "already-active" };
+  if (!existing.provider_subscription_id) return { action: "no-provider-subscription" };
+  return { action: "sync" };
+}
+
 // Decide o que fazer com uma assinatura já registrada, antes de criar outra
 // pré-aprovação no Mercado Pago:
 // - ativa com período no futuro: não cria outra ("blocked");

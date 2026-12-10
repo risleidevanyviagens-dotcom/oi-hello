@@ -339,6 +339,76 @@ export class MercadoPagoProvider implements PaymentProvider {
     return typeof data["init_point"] === "string" ? data["init_point"] : null;
   }
 
+  // Sincronização por demanda: consulta o estado atual da assinatura no
+  // Mercado Pago e devolve o evento verificado correspondente, ou null
+  // quando ainda não há nada a aplicar (assinatura pendente ou pagamento
+  // sem resultado final). O evento vem do recurso buscado na API, nunca de
+  // dados enviados pelo cliente. O `eventId` usa o prefixo
+  // `mercadopago:sync-...` (determinístico, diferente dos do webhook) para
+  // dedupar repetições como "duplicate" sem colidir com as linhas do aviso.
+  // Ressalva: o comportamento do endpoint `/authorized_payments/search`
+  // (parâmetros preapproval_id/sort/criteria) precisa ser confirmado no
+  // teste ao vivo. Se ele falhar, a sincronização falha de forma segura (a
+  // server function devolve "unavailable") e a Minha Conta continua
+  // mostrando "Aguardando confirmação".
+  async fetchSubscriptionEvent(externalId: string): Promise<PaymentEvent | null> {
+    const data = await this.mp(`/preapproval/${encodeURIComponent(externalId)}`, {
+      method: "GET",
+    });
+    const status = normalizePreapprovalStatus(data["status"]);
+    if (status === "unknown") throw Error("Status de assinatura desconhecido.");
+    const occurredAt =
+      typeof data["last_modified"] === "string" ? data["last_modified"] : new Date().toISOString();
+    const id = typeof data["id"] === "string" ? data["id"] : String(data["id"] ?? externalId);
+    if (status === "canceled") {
+      return {
+        eventId: `mercadopago:sync-preapproval:${id}`,
+        externalSubscriptionId: id,
+        occurredAt,
+        kind: "subscription.cancelled",
+      } as const;
+    }
+    if (status === "paused") {
+      return {
+        eventId: `mercadopago:sync-preapproval:${id}`,
+        externalSubscriptionId: id,
+        occurredAt,
+        kind: "subscription.paused",
+      } as const;
+    }
+    if (status === "pending") return null;
+    // "authorized": buscar a fatura mais recente da assinatura.
+    const search = await this.mp(
+      `/authorized_payments/search?preapproval_id=${encodeURIComponent(externalId)}&sort=date_created&criteria=desc`,
+      { method: "GET" },
+    );
+    const results = Array.isArray(search["results"]) ? search["results"] : [];
+    const latest = results[0];
+    if (!isRecord(latest)) return null;
+    const invoiceId = latest["id"];
+    if (typeof invoiceId !== "string" && typeof invoiceId !== "number") return null;
+    const payment = isRecord(latest["payment"]) ? latest["payment"] : null;
+    const paymentStatus = payment?.["status"];
+    if (paymentStatus !== "approved" && paymentStatus !== "rejected") return null;
+    try {
+      // Rebusca a fatura pelo id (recurso autoritativo) e monta o evento.
+      return await this.normalizeAuthorizedPayment(
+        `mercadopago:sync-authorized-payment:${invoiceId}`,
+        String(invoiceId),
+      );
+    } catch (error) {
+      // O resultado mudou entre a busca e a leitura da fatura: ainda sem
+      // resultado final — nada a aplicar por enquanto.
+      if (
+        error instanceof Error &&
+        error.message === "Pagamento autorizado ainda sem resultado final."
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
   async cancelSubscription(externalId: string, _idempotencyKey: string): Promise<void> {
     await this.mp(`/preapproval/${encodeURIComponent(externalId)}`, {
       method: "PUT",

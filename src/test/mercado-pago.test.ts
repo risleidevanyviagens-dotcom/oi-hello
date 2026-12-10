@@ -592,3 +592,144 @@ describe("MercadoPagoProvider default fetch (Cloudflare Workers)", () => {
     expect(result.url).toContain("mercadopago.com.br");
   });
 });
+
+describe("MercadoPagoProvider.fetchSubscriptionEvent", () => {
+  function providerForSync(resources: Record<string, unknown>) {
+    const seen: string[] = [];
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: null,
+      fetchFn: (async (url: string) => {
+        seen.push(url);
+        const path = url.replace("https://api.mercadopago.com", "");
+        const resource = resources[path];
+        if (resource === undefined) return jsonResponse({ message: "not found" }, 404);
+        return jsonResponse(resource);
+      }) as unknown as typeof fetch,
+    });
+    return { provider, seen };
+  }
+
+  const searchUrl =
+    "/authorized_payments/search?preapproval_id=pre-1&sort=date_created&criteria=desc";
+
+  function invoice(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 9,
+      preapproval_id: "pre-1",
+      transaction_amount: 19.9,
+      currency_id: "BRL",
+      date_created: "2027-01-01T00:00:00Z",
+      payment: { id: 555, status: "approved" },
+      ...overrides,
+    };
+  }
+
+  it("maps a canceled preapproval to subscription.cancelled with a sync eventId", async () => {
+    const { provider } = providerForSync({
+      "/preapproval/pre-1": {
+        id: "pre-1",
+        status: "canceled",
+        last_modified: "2027-01-02T00:00:00Z",
+      },
+    });
+    const event = await provider.fetchSubscriptionEvent("pre-1");
+    expect(event).toMatchObject({
+      eventId: "mercadopago:sync-preapproval:pre-1",
+      kind: "subscription.cancelled",
+      externalSubscriptionId: "pre-1",
+    });
+  });
+
+  it("maps a paused preapproval to subscription.paused with a sync eventId", async () => {
+    const { provider } = providerForSync({
+      "/preapproval/pre-1": {
+        id: "pre-1",
+        status: "paused",
+        last_modified: "2027-01-02T00:00:00Z",
+      },
+    });
+    const event = await provider.fetchSubscriptionEvent("pre-1");
+    expect(event).toMatchObject({
+      eventId: "mercadopago:sync-preapproval:pre-1",
+      kind: "subscription.paused",
+      externalSubscriptionId: "pre-1",
+    });
+  });
+
+  it("returns null for a pending preapproval without searching invoices", async () => {
+    const { provider, seen } = providerForSync({
+      "/preapproval/pre-1": { id: "pre-1", status: "pending" },
+    });
+    expect(await provider.fetchSubscriptionEvent("pre-1")).toBeNull();
+    expect(seen).toHaveLength(1);
+  });
+
+  it("maps the latest approved invoice to payment.confirmed", async () => {
+    const { provider, seen } = providerForSync({
+      "/preapproval/pre-1": {
+        id: "pre-1",
+        status: "authorized",
+        last_modified: "2027-01-01T00:00:00Z",
+      },
+      [searchUrl]: { results: [invoice()] },
+      "/authorized_payments/9": invoice(),
+    });
+    const event = await provider.fetchSubscriptionEvent("pre-1");
+    expect(event).toMatchObject({
+      eventId: "mercadopago:sync-authorized-payment:9",
+      kind: "payment.confirmed",
+      externalSubscriptionId: "pre-1",
+      externalPaymentId: "555",
+      amountCents: 1990,
+      currency: "BRL",
+    });
+    expect(seen).toContain(`https://api.mercadopago.com${searchUrl}`);
+    expect(seen).toContain("https://api.mercadopago.com/authorized_payments/9");
+  });
+
+  it("maps a rejected invoice to payment.failed", async () => {
+    const { provider } = providerForSync({
+      "/preapproval/pre-1": { id: "pre-1", status: "authorized" },
+      [searchUrl]: {
+        results: [invoice({ payment: { id: 556, status: "rejected" } })],
+      },
+      "/authorized_payments/9": invoice({ payment: { id: 556, status: "rejected" } }),
+    });
+    const event = await provider.fetchSubscriptionEvent("pre-1");
+    expect(event).toMatchObject({
+      eventId: "mercadopago:sync-authorized-payment:9",
+      kind: "payment.failed",
+      externalSubscriptionId: "pre-1",
+      externalPaymentId: "556",
+    });
+  });
+
+  it("returns null when the latest invoice payment is still pending", async () => {
+    const { provider, seen } = providerForSync({
+      "/preapproval/pre-1": { id: "pre-1", status: "authorized" },
+      [searchUrl]: {
+        results: [invoice({ payment: { id: 557, status: "pending" } })],
+      },
+    });
+    expect(await provider.fetchSubscriptionEvent("pre-1")).toBeNull();
+    expect(seen).not.toContain("https://api.mercadopago.com/authorized_payments/9");
+  });
+
+  it("returns null when there is no invoice", async () => {
+    const { provider } = providerForSync({
+      "/preapproval/pre-1": { id: "pre-1", status: "authorized" },
+      [searchUrl]: { results: [] },
+    });
+    expect(await provider.fetchSubscriptionEvent("pre-1")).toBeNull();
+  });
+
+  it("returns null when the invoice has no final result on the re-fetch", async () => {
+    const { provider } = providerForSync({
+      "/preapproval/pre-1": { id: "pre-1", status: "authorized" },
+      [searchUrl]: { results: [invoice()] },
+      "/authorized_payments/9": invoice({ payment: { id: 555, status: "pending" } }),
+    });
+    expect(await provider.fetchSubscriptionEvent("pre-1")).toBeNull();
+  });
+});

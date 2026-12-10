@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildCheckoutReference,
   decideExistingSubscription,
+  decideSyncSubscription,
 } from "../lib/commercial-checkout.server";
 import type { ExistingSubscription } from "../lib/commercial-checkout.server";
 
@@ -84,6 +85,34 @@ describe("decideExistingSubscription", () => {
           async () => null,
         ),
       ).toEqual({ action: "create" });
+    }
+  });
+});
+
+describe("decideSyncSubscription", () => {
+  it("reports no-subscription when there is no subscription", () => {
+    expect(decideSyncSubscription(null)).toEqual({ action: "no-subscription" });
+  });
+
+  it("reports already-active when the subscription is active", () => {
+    expect(decideSyncSubscription(existing({ status: "active" }))).toEqual({
+      action: "already-active",
+    });
+  });
+
+  it("reports no-provider-subscription when there is no preapproval id", () => {
+    expect(decideSyncSubscription(existing({ provider_subscription_id: null }))).toEqual({
+      action: "no-provider-subscription",
+    });
+  });
+
+  it("syncs a pending subscription with a preapproval id", () => {
+    expect(decideSyncSubscription(existing())).toEqual({ action: "sync" });
+  });
+
+  it("syncs suspended or cancelled subscriptions with a preapproval id", () => {
+    for (const status of ["suspended", "cancelled", "expired"]) {
+      expect(decideSyncSubscription(existing({ status }))).toEqual({ action: "sync" });
     }
   });
 });
