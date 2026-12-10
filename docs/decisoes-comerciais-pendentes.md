@@ -1,6 +1,6 @@
 # Decisões comerciais pendentes — Criarte Vendas
 
-**Rascunho preparado em 09/12/2026 e atualizado em 09/12/2026. Decidido até agora: pagamento pelo Mercado Pago; plano básico de R$19,90 por mês, sem limite de tempo, para todo mundo que entrar agora; plano premium virá depois, mais completo, com valor a decidir, no mesmo aplicativo (não duplicando o app). O resto continua pendente — é só a lista de perguntas para a Risleide escolher depois. Nenhuma cobrança foi ligada.**
+**Rascunho preparado em 09/12/2026 e atualizado em 10/12/2026. Decidido até agora: pagamento pelo Mercado Pago; plano básico de R$19,90 por mês, sem limite de tempo, para todo mundo que entrar agora; plano premium virá depois, mais completo, com valor a decidir, no mesmo aplicativo (não duplicando o app); sem teste grátis no básico; preço do premium e créditos de IA adiados. O resto continua pendente — é só a lista de perguntas para a Risleide escolher depois. Nenhuma cobrança foi ligada.**
 
 ## Decisão tomada em 09/12/2026
 
@@ -9,6 +9,13 @@
 - **CORREÇÃO em 09/12/2026: NÃO há mais trava de 6 meses no R$19,90.** O plano básico é R$19,90 por mês para todo mundo que entrar agora, sem limite de tempo — quem entrar agora continua nos R$19,90. A trava de 6 meses (com aumento para o preço vigente depois) foi descartada pela Risleide no mesmo dia.
 - **Plano premium virá depois, no mesmo aplicativo.** Decisão da Risleide, em 09/12/2026: depois ela vai criar um plano premium, mais completo, com outro valor ainda a decidir — no MESMO aplicativo, sem duplicar o app. Quem quiser migra para o premium; quem não quiser continua no básico de R$19,90.
 - Nenhuma conta foi criada, nenhuma credencial foi pedida e nenhuma cobrança foi ligada. A integração ainda NÃO foi implementada — este documento só registra as escolhas e o caminho.
+
+## Decisão tomada em 10/12/2026
+
+- **Sem teste grátis no plano básico.** Decisão da Risleide, em 10/12/2026: sem período grátis; a primeira cobrança acontece na assinatura.
+- **Preço do premium adiado.** Em 10/12/2026 a Risleide questionou decidir o preço de algo que ainda não existe — correto adiar até o premium existir de fato (fundos complexos ainda não prontos, IA desligada).
+- **Créditos de IA do básico sem definição por enquanto.** Em 10/12/2026 a Risleide apontou que não dá para decidir sem saber o custo real da IA — correto adiar para quando a IA for ligada, medindo primeiro o custo real por texto/imagem.
+- **Básico libera as 9 ferramentas.** Apresentado em 10/12/2026 (básico de R$19,90 com as 9 ferramentas), sem objeção da Risleide.
 
 ## O que já existe hoje
 
@@ -30,17 +37,17 @@
 - Preço do premium: não foi decidido — PENDENTE.
 - Preço anual com desconto: não foi decidido — por enquanto, só mensal. — PENDENTE.
 
-### 3. O que cada plano libera? — PENDENTE
-- O que o plano básico (R$19,90/mês) libera? Todas as 9 ferramentas, ou alguma fica só no premium?
-- O que o plano premium libera a mais? (Funções extras e mais créditos de IA, por exemplo.)
-- Quantos créditos de texto e de imagem por mês em cada plano? (Hoje o custo estimado é 0,5 crédito por texto e 2,0 por imagem, mas a quantidade por plano ainda não foi definida.)
+### 3. O que cada plano libera? — BÁSICO DECIDIDO em 10/12/2026; premium PENDENTE
+- O que o plano básico (R$19,90/mês) libera? As 9 ferramentas (apresentado em 10/12/2026, sem objeção).
+- O que o plano premium libera a mais? (Funções extras e mais créditos de IA, por exemplo.) — PENDENTE, para quando o premium existir.
+- Quantos créditos de texto e de imagem por mês em cada plano? Sem definição — adiado para quando a IA for ligada, medindo o custo real primeiro (decidido em 10/12/2026). Hoje o custo estimado é 0,5 crédito por texto e 2,0 por imagem, mas não é custo real.
 
 ### 4. Por onde vai cobrar? — DECIDIDO em 09/12/2026: Mercado Pago
 - O caminho de integração está descrito abaixo, em "Pagamento: Mercado Pago — o caminho".
 - A conta no Mercado Pago e a ligação com o aplicativo ainda precisam ser feitas — ver "O que ainda vai precisar da Risleide".
 
-### 5. Vai ter período de teste grátis? — PENDENTE
-- Sim ou não? Se sim, quantos dias?
+### 5. Vai ter período de teste grátis? — DECIDIDO em 10/12/2026: não
+- Não — sem teste grátis no básico. A primeira cobrança acontece na assinatura.
 
 ### 6. Cancelamento e reembolso — PENDENTE
 - Quando a cliente cancela, ela usa até o fim do período já pago ou perde na hora?

@@ -45,7 +45,7 @@ Nenhum desses valores inclui taxa do Mercado Pago — a taxa é cobrada por paga
 
 ## O que ainda falta decidir (para a Risleide)
 
-1. Qual das 3 opções de preço do premium (A, B ou C) — ou outro valor.
+1. Qual das 3 opções de preço do premium (A, B ou C) — ou outro valor. (Adiado em 10/12/2026 — decidir só quando o premium existir.)
 2. Nome do plano básico e nome do plano premium (sugestão: Básico e Premium, ou Essencial e Completo).
 3. Se o básico libera mesmo as 9 ferramentas, ou se alguma fica só no premium.
 4. Quantos créditos de IA por mês em cada plano (só vale quando a IA for ligada).
@@ -55,7 +55,7 @@ Nenhum desses valores inclui taxa do Mercado Pago — a taxa é cobrada por paga
 ## O que precisa acontecer antes de vender o premium
 
 1. Risleide escolhe o preço e o que cada plano libera.
-2. A parte que falta no banco é aplicada (a função de reserva de IA — decisão ainda pendente).
+2. A parte que falta no banco foi aplicada em 10/12/2026 (função `ai_reserve_individual` criada e verificada; arquivo corrigido no repositório, commit 9640e97e).
 3. Os planos são cadastrados no banco e ligados ao Mercado Pago.
 4. Tudo é testado sem cobrança real antes de ligar de verdade.
 
