@@ -52,8 +52,22 @@ function providerWith(fetchFn: (input: string, init?: RequestInit) => Promise<Re
   });
 }
 
+const ORIGINAL_ACCESS_TOKEN = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
+const ORIGINAL_WEBHOOK_SECRET = process.env["MERCADO_PAGO_WEBHOOK_SECRET"];
+
+// Bun's test runner does not provide vi.stubEnv/vi.unstubAllEnvs, so the
+// environment is saved and restored directly on process.env.
 afterEach(() => {
-  vi.unstubAllEnvs();
+  if (ORIGINAL_ACCESS_TOKEN === undefined) {
+    delete process.env["MERCADO_PAGO_ACCESS_TOKEN"];
+  } else {
+    process.env["MERCADO_PAGO_ACCESS_TOKEN"] = ORIGINAL_ACCESS_TOKEN;
+  }
+  if (ORIGINAL_WEBHOOK_SECRET === undefined) {
+    delete process.env["MERCADO_PAGO_WEBHOOK_SECRET"];
+  } else {
+    process.env["MERCADO_PAGO_WEBHOOK_SECRET"] = ORIGINAL_WEBHOOK_SECRET;
+  }
 });
 
 describe("MercadoPagoProvider.createCheckout", () => {
@@ -309,8 +323,8 @@ describe("configuredPaymentProvider", () => {
   });
 
   it("returns the Mercado Pago provider with a token", () => {
-    vi.stubEnv("MERCADO_PAGO_ACCESS_TOKEN", "TEST-token");
-    vi.stubEnv("MERCADO_PAGO_WEBHOOK_SECRET", "secret");
+    process.env["MERCADO_PAGO_ACCESS_TOKEN"] = "TEST-token";
+    process.env["MERCADO_PAGO_WEBHOOK_SECRET"] = "secret";
     const provider = configuredPaymentProvider();
     expect(provider?.id).toBe("mercado-pago");
     expect(provider?.capabilities).toEqual({
