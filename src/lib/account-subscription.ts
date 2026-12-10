@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "../integrations/supabase/auth-middleware";
+import { hasCommercialAccess } from "./commercial-contract";
+import type { SubscriptionStatus } from "./commercial-contract";
 
 export const getAccountSubscription = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -20,5 +22,10 @@ export const getAccountSubscription = createServerFn({ method: "GET" })
       plan: data.commercial_plans?.name ?? null,
       periodEnd: data.period_end,
       cancelAtPeriodEnd: data.cancel_at_period_end,
+      hasAccess: hasCommercialAccess(
+        data.status as SubscriptionStatus,
+        data.period_end ?? "",
+        Date.now(),
+      ),
     };
   });

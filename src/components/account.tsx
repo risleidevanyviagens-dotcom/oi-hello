@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { UserRound, Store, Palette, CreditCard, Settings } from "lucide-react";
-import { AppNotice } from "./app-confirm";
+import { AppConfirm, AppNotice } from "./app-confirm";
+import type { Confirmation } from "./app-confirm";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +11,7 @@ import { emptyProfile, readProfile, saveProfile } from "../lib/profile";
 import type { Profile } from "../lib/profile";
 import { getAccountConsumption } from "../lib/account-consumption";
 import { getAccountSubscription } from "../lib/account-subscription";
+import { cancelSubscription, startSubscription } from "../lib/commercial-checkout";
 import { AdminPanel } from "./admin-panel";
 const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
 const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
@@ -230,12 +232,8 @@ export function Account() {
         <h2 className="flex items-center gap-2 text-lg font-semibold">
           <CreditCard /> Minha assinatura
         </h2>
-        <p className="text-sm">A integração financeira ainda não está disponível.</p>
         <AccountSubscription />
         <AccountConsumption />
-        <button disabled className={button + " opacity-50"}>
-          Gerenciar assinatura
-        </button>
       </section>
       <section className={panel}>
         <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -367,6 +365,18 @@ const subscriptionStatusLabels: Record<string, string> = {
 function AccountSubscription() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getAccountSubscription>>>();
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [confirm, setConfirm] = useState<Confirmation | null>(null);
+
+  async function refresh() {
+    try {
+      setData(await getAccountSubscription());
+    } catch {
+      setFailed(true);
+    }
+  }
+
   useEffect(() => {
     let active = true;
     void getAccountSubscription()
@@ -381,29 +391,121 @@ function AccountSubscription() {
     };
   }, []);
 
+  function friendlyError(e: unknown, fallback: string) {
+    return e instanceof Error && e.message ? e.message : fallback;
+  }
+
+  async function subscribe() {
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await startSubscription({ data: { planId: "basico" } });
+      if ("waiting" in result && result.waiting) {
+        setNotice(
+          "Seu pagamento já está em andamento. Assim que o Mercado Pago confirmar, sua assinatura aparece aqui.",
+        );
+      } else if (result.checkoutUrl) {
+        window.open(result.checkoutUrl, "_blank", "noopener,noreferrer");
+        setNotice(
+          "Abrimos o pagamento em outra aba. Assim que o pagamento for confirmado, sua assinatura aparece aqui.",
+        );
+      }
+      await refresh();
+    } catch (e) {
+      setNotice(
+        friendlyError(e, "Não foi possível iniciar a assinatura. Tente novamente mais tarde."),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancel() {
+    setConfirm(null);
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await cancelSubscription();
+      if (result.alreadyCancelled) {
+        setNotice("Sua assinatura já estava com o cancelamento programado.");
+      } else {
+        setNotice("Assinatura cancelada. Você mantém o acesso até o fim do período já pago.");
+      }
+      await refresh();
+    } catch (e) {
+      setNotice(friendlyError(e, "Não foi possível cancelar agora. Tente novamente mais tarde."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (failed) return <p className="text-sm">Não foi possível consultar a assinatura.</p>;
   if (data === undefined) return <p className="text-sm">Consultando assinatura...</p>;
   if (data === null)
     return (
-      <p className="text-sm">
-        Você ainda não tem uma assinatura ativa. A integração financeira ainda não está disponível,
-        então não é possível contratar ou gerenciar um plano por aqui.
-      </p>
+      <div className="space-y-3 text-sm">
+        <p>
+          Você ainda não tem uma assinatura. Plano Básico — R$19,90 por mês, com as 9 ferramentas.
+          Sem teste grátis: a cobrança começa na assinatura.
+        </p>
+        <button className={button} disabled={busy} onClick={() => void subscribe()}>
+          Assinar plano básico
+        </button>
+        <AppNotice message={notice} />
+      </div>
     );
 
+  const needsPayment = data.status === "pending";
+  const canCancel = data.status === "active" && !data.cancelAtPeriodEnd;
+  const canSubscribeAgain = ["suspended", "cancelled", "expired"].includes(data.status);
+
   return (
-    <div className="space-y-2 border-b border-[#F5DFE5] pb-2 text-sm">
-      <p>Plano contratado: {data.plan ?? "Nome indisponível"}</p>
-      <p>Status registrado: {subscriptionStatusLabels[data.status] ?? "Indisponível"}</p>
-      {data.periodEnd && (
-        <p>
-          Fim do período:{" "}
-          {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(
-            new Date(data.periodEnd),
-          )}
-        </p>
+    <div className="space-y-3 text-sm">
+      <div className="space-y-2 border-b border-[#F5DFE5] pb-2">
+        <p>Plano contratado: {data.plan ?? "Nome indisponível"}</p>
+        <p>Status registrado: {subscriptionStatusLabels[data.status] ?? "Indisponível"}</p>
+        {data.periodEnd && (
+          <p>
+            Fim do período:{" "}
+            {new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(
+              new Date(data.periodEnd),
+            )}
+          </p>
+        )}
+        {data.cancelAtPeriodEnd && <p>Cancelamento programado para o fim do período.</p>}
+        {data.hasAccess && <p>Acesso liberado.</p>}
+      </div>
+      {needsPayment && (
+        <>
+          <p>Aguardando confirmação do pagamento.</p>
+          <button className={button} disabled={busy} onClick={() => void subscribe()}>
+            Continuar pagamento
+          </button>
+        </>
       )}
-      {data.cancelAtPeriodEnd && <p>Cancelamento programado para o fim do período.</p>}
+      {canCancel && (
+        <button
+          className="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm font-semibold text-[#895A68]"
+          disabled={busy}
+          onClick={() =>
+            setConfirm({
+              title: "Cancelar assinatura?",
+              message:
+                "Você mantém o acesso até o fim do período já pago e não haverá nova cobrança.",
+              action: () => void cancel(),
+            })
+          }
+        >
+          Cancelar assinatura
+        </button>
+      )}
+      {canSubscribeAgain && (
+        <button className={button} disabled={busy} onClick={() => void subscribe()}>
+          Assinar novamente
+        </button>
+      )}
+      <AppNotice message={notice} />
+      <AppConfirm pending={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
 }
