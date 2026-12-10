@@ -4,7 +4,8 @@ import type { Database, Json } from "../integrations/supabase/types";
 export type LedgerApplyResult = Awaited<ReturnType<PaymentLedger["applyVerifiedEvent"]>>;
 
 // Livro-caixa comercial: aplica eventos de pagamento já verificados (assinatura
-// HMAC conferida) às tabelas comerciais, com dedupe e retomada.
+// HMAC conferida, ou recurso buscado na API quando não há segredo de webhook)
+// às tabelas comerciais, com dedupe e retomada.
 //
 // O webhook do Mercado Pago pode entregar a mesma notificação mais de uma vez
 // (retentativas) e o processamento pode cair no meio do caminho. Por isso cada
@@ -244,6 +245,11 @@ async function applyEventToSubscription(
 export async function applyVerifiedEvent(
   event: PaymentEvent,
   store: LedgerStore = supabaseLedgerStore(),
+  // De onde veio a confiança no evento, só para a auditoria: `true` quando o
+  // HMAC do aviso foi conferido, `false` quando a verificação foi por busca
+  // na API (sem segredo de webhook). O padrão `true` preserva os chamadores
+  // antigos; o caminho do webhook sempre passa o modo real.
+  options?: { signatureVerified?: boolean },
 ): Promise<LedgerApplyResult> {
   let webhookEvent = await store.findWebhookEvent(PROVIDER, event.eventId);
   if (webhookEvent?.processed_at) return "duplicate";
@@ -258,7 +264,7 @@ export async function applyVerifiedEvent(
         payment_id: null,
         processed_at: null,
         processing_status: "received",
-        signature_verified: true,
+        signature_verified: options?.signatureVerified ?? true,
         error_code: null,
       });
     } catch (error) {
@@ -393,9 +399,9 @@ export function supabaseLedgerStore(): LedgerStore {
 }
 
 export const commercialLedger: PaymentLedger = {
-  applyVerifiedEvent: (providerId, event) => {
+  applyVerifiedEvent: (providerId, event, options) => {
     if (providerId !== PROVIDER)
       throw Error("Provedor de pagamento incompatível com este livro-caixa.");
-    return applyVerifiedEvent(event);
+    return applyVerifiedEvent(event, undefined, options);
   },
 };

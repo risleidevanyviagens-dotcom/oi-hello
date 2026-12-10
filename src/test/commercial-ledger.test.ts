@@ -182,6 +182,28 @@ describe("applyVerifiedEvent — payment.confirmed", () => {
     expect(webhookEvent.payment_id).toBe(payment.id);
   });
 
+  it("records signature_verified true by default (HMAC mode)", async () => {
+    const store = new MemoryStore();
+    store.subscriptions.set("sub-1", subscription());
+    const result = await applyVerifiedEvent(confirmedEvent(), store);
+    expect(result).toBe("applied");
+    const webhookEvent = [...store.webhookEvents.values()][0]!;
+    expect(webhookEvent.signature_verified).toBe(true);
+  });
+
+  it("records signature_verified false when verification was by API lookup", async () => {
+    const store = new MemoryStore();
+    store.subscriptions.set("sub-1", subscription());
+    const result = await applyVerifiedEvent(confirmedEvent(), store, {
+      signatureVerified: false,
+    });
+    expect(result).toBe("applied");
+    const sub = store.subscriptions.get("sub-1")!;
+    expect(sub.status).toBe("active");
+    const webhookEvent = [...store.webhookEvents.values()][0]!;
+    expect(webhookEvent.signature_verified).toBe(false);
+  });
+
   it("returns duplicate on redelivery without touching anything", async () => {
     const store = new MemoryStore();
     store.subscriptions.set("sub-1", subscription());

@@ -63,6 +63,13 @@ export interface PaymentProvider {
     refunds: boolean;
     coupons: boolean;
   };
+  // Como a autenticidade de um aviso foi estabelecida. "hmac" quando o
+  // segredo do webhook está configurado (assinatura conferida antes de
+  // confiar no aviso); "api-lookup" quando não há segredo e a verdade vem
+  // da busca do recurso na API do provedor, nunca do corpo do aviso.
+  // Opcional para não quebrar provedores de teste antigos; o provedor real
+  // sempre declara o modo.
+  readonly webhookVerification?: "hmac" | "api-lookup";
   // Orders are persisted and priced by trusted server code before checkout.
   createCheckout(
     order: CheckoutOrder,
@@ -74,6 +81,11 @@ export interface PaymentProvider {
   refund(externalPaymentId: string, amountCents: number, idempotencyKey: string): Promise<void>;
   // Verify authenticity using raw bytes and provider-specific credentials BEFORE normalizing.
   verifyWebhook(raw: Uint8Array, headers: Headers): Promise<unknown>;
+  // Consulta o estado atual da assinatura no provedor e devolve o evento
+  // verificado correspondente, ou null quando ainda não há nada a aplicar
+  // (assinatura ainda pendente ou pagamento sem resultado final). O evento
+  // vem do recurso buscado na API, nunca de dados enviados pelo cliente.
+  fetchSubscriptionEvent?(externalId: string): Promise<PaymentEvent | null>;
 }
 export interface PaymentLedger {
   // One DB transaction: dedupe provider/event and payment/refund IDs, match trusted order
@@ -82,6 +94,12 @@ export interface PaymentLedger {
   applyVerifiedEvent(
     providerId: string,
     event: PaymentEvent,
+    // De onde veio a confiança no evento, só para a auditoria:
+    // `signatureVerified: true` quando o HMAC do aviso foi conferido;
+    // `false` quando a verificação foi por busca na API (sem segredo de
+    // webhook). O padrão `true` preserva o comportamento dos chamadores
+    // antigos; o caminho do webhook sempre passa o modo real.
+    options?: { signatureVerified?: boolean },
   ): Promise<"applied" | "duplicate" | "review">;
 }
 export async function processPaymentWebhook(
@@ -104,7 +122,12 @@ export async function processPaymentWebhook(
   try {
     return {
       status: 200 as const,
-      result: await ledger.applyVerifiedEvent(provider.id, parsed.data),
+      result: await ledger.applyVerifiedEvent(provider.id, parsed.data, {
+        // Só o modo "api-lookup" declara verificação sem HMAC; qualquer
+        // outro caso (inclusive provedores antigos sem o campo) mantém o
+        // comportamento histórico de registrar a assinatura como conferida.
+        signatureVerified: provider.webhookVerification !== "api-lookup",
+      }),
     };
   } catch {
     return { status: 503 as const, result: "retry" };
@@ -124,6 +147,9 @@ export async function processPaymentWebhook(
 //   segredo do webhook sobre "id:{data.id};request-id:{x-request-id};ts:{ts};"
 //   (partes ausentes são omitidas). A notificação só traz tipo e id do recurso;
 //   o recurso é sempre buscado na API — nunca se confia só no corpo do aviso.
+//   Sem segredo configurado (esta aplicação de Assinaturas: o painel do MP não
+//   gera segredo para Assinaturas), o HMAC é pulado e a verificação é só a
+//   busca na API (modo "api-lookup"); com segredo, o HMAC é obrigatório.
 // - Para assinaturas, a URL de notificação é informada na criação da pré-aprovação
 //   (notification_url), não no painel. Ela é opcional aqui e só é enviada quando
 //   a variável MERCADO_PAGO_NOTIFICATION_URL estiver configurada (depois da
@@ -213,6 +239,7 @@ export type MercadoPagoConfig = {
 
 export class MercadoPagoProvider implements PaymentProvider {
   readonly id = "mercado-pago";
+  readonly webhookVerification: "hmac" | "api-lookup";
   readonly capabilities = {
     pix: false,
     card: true,
@@ -231,6 +258,10 @@ export class MercadoPagoProvider implements PaymentProvider {
     if (!config.accessToken.trim()) throw Error("Access Token do Mercado Pago ausente.");
     this.accessToken = config.accessToken;
     this.webhookSecret = config.webhookSecret;
+    // Sem segredo de webhook (caso desta aplicação de Assinaturas, cujo
+    // painel não gera segredo), a verificação é por busca na API; com
+    // segredo, a assinatura HMAC continua obrigatória.
+    this.webhookVerification = config.webhookSecret ? "hmac" : "api-lookup";
     this.notificationUrl = config.notificationUrl;
     this.backUrl = config.backUrl;
     // O `fetch` nativo do Cloudflare Workers exige `this` global: chamá-lo
@@ -318,7 +349,6 @@ export class MercadoPagoProvider implements PaymentProvider {
   }
 
   async verifyWebhook(raw: Uint8Array, headers: Headers): Promise<unknown> {
-    if (!this.webhookSecret) throw Error("Segredo do webhook do Mercado Pago não configurado.");
     const text = new TextDecoder().decode(raw);
     let body: unknown;
     try {
@@ -331,22 +361,33 @@ export class MercadoPagoProvider implements PaymentProvider {
     const resourceId =
       typeof dataId === "string" || typeof dataId === "number" ? String(dataId) : "";
     if (!resourceId) throw Error("Notificação sem identificador do recurso.");
-    const signature = headers.get("x-signature") ?? "";
-    const parts = new Map<string, string>(
-      signature.split(",").map((part): [string, string] => {
-        const [key, ...rest] = part.split("=");
-        return [key?.trim() ?? "", rest.join("=").trim()];
-      }),
-    );
-    const ts = parts.get("ts") ?? "";
-    const v1 = parts.get("v1") ?? "";
-    if (!ts || !v1) throw Error("Assinatura da notificação ausente.");
-    const requestId = headers.get("x-request-id") ?? "";
-    const manifest =
-      `id:${resourceId};` + (requestId ? `request-id:${requestId};` : "") + `ts:${ts};`;
-    const expected = await hmacSha256Hex(this.webhookSecret, manifest);
-    if (!timingSafeEqual(expected.toLowerCase(), v1.toLowerCase()))
-      throw Error("Assinatura da notificação inválida.");
+    if (this.webhookSecret) {
+      // Com segredo configurado, a assinatura HMAC é obrigatória (falha
+      // fechada): o aviso só vale depois de conferido.
+      const signature = headers.get("x-signature") ?? "";
+      const parts = new Map<string, string>(
+        signature.split(",").map((part): [string, string] => {
+          const [key, ...rest] = part.split("=");
+          return [key?.trim() ?? "", rest.join("=").trim()];
+        }),
+      );
+      const ts = parts.get("ts") ?? "";
+      const v1 = parts.get("v1") ?? "";
+      if (!ts || !v1) throw Error("Assinatura da notificação ausente.");
+      const requestId = headers.get("x-request-id") ?? "";
+      const manifest =
+        `id:${resourceId};` + (requestId ? `request-id:${requestId};` : "") + `ts:${ts};`;
+      const expected = await hmacSha256Hex(this.webhookSecret, manifest);
+      if (!timingSafeEqual(expected.toLowerCase(), v1.toLowerCase()))
+        throw Error("Assinatura da notificação inválida.");
+    }
+    // Sem segredo configurado (modo "api-lookup", o caso desta aplicação de
+    // Assinaturas, cujo painel não gera segredo de webhook): o aviso é só
+    // um gatilho não confiável. A verdade vem da busca do recurso na API do
+    // Mercado Pago (normalize*), nunca do corpo do aviso — um id forjado só
+    // provoca uma busca que falha (404) e nada muda; um id real de outra
+    // assinatura resolve para a assinatura certa, e o livro-caixa confere
+    // assinatura/valor/moeda antes de liberar qualquer acesso.
     const notificationId =
       typeof body["id"] === "number" || typeof body["id"] === "string"
         ? String(body["id"])
@@ -557,8 +598,10 @@ export class MercadoPagoProvider implements PaymentProvider {
 }
 
 // Sem Access Token não há provedor: nenhuma cobrança é iniciada e nenhum aviso é
-// aceito. O segredo do webhook é obrigatório só para verificar avisos; sem ele,
-// criar assinaturas continua possível, mas nenhum aviso é aceito (falha segura).
+// aceito. O segredo do webhook é opcional: com ele, a assinatura HMAC do aviso é
+// obrigatória; sem ele (caso desta aplicação de Assinaturas, cujo painel não
+// gera segredo), o aviso vale só como gatilho e a verdade vem da busca do
+// recurso na API (modo "api-lookup").
 export function configuredPaymentProvider(): PaymentProvider | null {
   const accessToken = process.env["MERCADO_PAGO_ACCESS_TOKEN"];
   if (!accessToken) return null;

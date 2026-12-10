@@ -169,12 +169,19 @@ describe("MercadoPagoProvider lifecycle", () => {
 });
 
 describe("MercadoPagoProvider.verifyWebhook", () => {
-  function providerForResources(resources: Record<string, unknown>) {
-    return providerWith(async (url) => {
-      const path = url.replace("https://api.mercadopago.com", "");
-      const resource = resources[path];
-      if (resource === undefined) return jsonResponse({ message: "not found" }, 404);
-      return jsonResponse(resource);
+  function providerForResources(
+    resources: Record<string, unknown>,
+    webhookSecret: string | null = WEBHOOK_SECRET,
+  ) {
+    return new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret,
+      fetchFn: (async (url: string) => {
+        const path = url.replace("https://api.mercadopago.com", "");
+        const resource = resources[path];
+        if (resource === undefined) return jsonResponse({ message: "not found" }, 404);
+        return jsonResponse(resource);
+      }) as unknown as typeof fetch,
     });
   }
 
@@ -272,17 +279,62 @@ describe("MercadoPagoProvider.verifyWebhook", () => {
     ).rejects.toThrow("Assinatura da notificação inválida.");
   });
 
-  it("refuses verification without the webhook secret", async () => {
-    const provider = new MercadoPagoProvider({
-      accessToken: ACCESS_TOKEN,
-      webhookSecret: null,
+  // Sem segredo de webhook (modo "api-lookup", o caso desta aplicação de
+  // Assinaturas, cujo painel não gera segredo): o aviso vale só como gatilho
+  // e a verdade vem da busca do recurso na API — a assinatura HMAC nem é
+  // conferida, porque não há segredo para conferir.
+  it("accepts a notification by API lookup when no webhook secret is configured", async () => {
+    const provider = providerForResources(
+      {
+        "/preapproval/pre-1": {
+          id: "pre-1",
+          status: "authorized",
+          last_modified: "2027-01-01T00:00:00Z",
+        },
+      },
+      null,
+    );
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      new Headers(),
+    );
+    expect(event).toMatchObject({
+      kind: "subscription.authorized",
+      externalSubscriptionId: "pre-1",
     });
+  });
+
+  it("ignores a forged signature in API-lookup mode and trusts only the fetched resource", async () => {
+    const provider = providerForResources(
+      {
+        "/preapproval/pre-1": {
+          id: "pre-1",
+          status: "canceled",
+          last_modified: "2027-01-02T00:00:00Z",
+        },
+      },
+      null,
+    );
+    const headers = new Headers();
+    headers.set("x-signature", "ts=1,v1=00");
+    const event = await provider.verifyWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      headers,
+    );
+    expect(event).toMatchObject({
+      kind: "subscription.cancelled",
+      externalSubscriptionId: "pre-1",
+    });
+  });
+
+  it("fails the lookup when the resource does not exist, so a forged id changes nothing", async () => {
+    const provider = providerForResources({}, null);
     await expect(
       provider.verifyWebhook(
-        webhookBody("subscription_preapproval", "pre-1"),
-        signatureHeaders("pre-1"),
+        webhookBody("subscription_preapproval", "pre-inexistente"),
+        new Headers(),
       ),
-    ).rejects.toThrow("Segredo do webhook");
+    ).rejects.toThrow("Mercado Pago (404)");
   });
 
   it("rejects an unknown notification type", async () => {
@@ -313,6 +365,21 @@ describe("MercadoPagoProvider.verifyWebhook", () => {
       externalPaymentId: "999",
       amountCents: 1990,
     });
+  });
+});
+
+describe("MercadoPagoProvider webhook verification mode", () => {
+  it("is hmac with a webhook secret and api-lookup without one", () => {
+    const withSecret = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+    });
+    expect(withSecret.webhookVerification).toBe("hmac");
+    const withoutSecret = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: null,
+    });
+    expect(withoutSecret.webhookVerification).toBe("api-lookup");
   });
 });
 
@@ -360,6 +427,58 @@ describe("processPaymentWebhook with Mercado Pago", () => {
       ledger,
     );
     expect(result).toEqual({ status: 200, result: "applied" });
+  });
+
+  it("forwards signatureVerified false to the ledger in API-lookup mode", async () => {
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: null,
+      fetchFn: (async () =>
+        jsonResponse({
+          id: "pre-1",
+          status: "authorized",
+          last_modified: "2027-01-01T00:00:00Z",
+        })) as unknown as typeof fetch,
+    });
+    const ledger: PaymentLedger = {
+      applyVerifiedEvent: vi.fn(async () => "applied" as const),
+    };
+    const result = await processPaymentWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      new Headers(),
+      provider,
+      ledger,
+    );
+    expect(result).toEqual({ status: 200, result: "applied" });
+    expect(ledger.applyVerifiedEvent).toHaveBeenCalledWith("mercado-pago", expect.anything(), {
+      signatureVerified: false,
+    });
+  });
+
+  it("forwards signatureVerified true to the ledger in HMAC mode", async () => {
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+      fetchFn: (async () =>
+        jsonResponse({
+          id: "pre-1",
+          status: "authorized",
+          last_modified: "2027-01-01T00:00:00Z",
+        })) as unknown as typeof fetch,
+    });
+    const ledger: PaymentLedger = {
+      applyVerifiedEvent: vi.fn(async () => "applied" as const),
+    };
+    const result = await processPaymentWebhook(
+      webhookBody("subscription_preapproval", "pre-1"),
+      signatureHeaders("pre-1"),
+      provider,
+      ledger,
+    );
+    expect(result).toEqual({ status: 200, result: "applied" });
+    expect(ledger.applyVerifiedEvent).toHaveBeenCalledWith("mercado-pago", expect.anything(), {
+      signatureVerified: true,
+    });
   });
 
   it("returns 401 for a forged notification before the ledger", async () => {
