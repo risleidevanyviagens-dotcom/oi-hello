@@ -103,6 +103,63 @@ describe("MercadoPagoProvider.createCheckout", () => {
     expect(auth).toBe(`Bearer ${ACCESS_TOKEN}`);
   });
 
+  it("sends only the Webhooks format in notification_url (source_news=webhooks)", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+      notificationUrl: "https://app.exemplo.com/api/webhooks/mercado-pago",
+      fetchFn: (async (url: string, init?: RequestInit) => {
+        seen.push({ url, init });
+        return jsonResponse({
+          id: "2c938084726fca480172750000000000",
+          init_point: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+          status: "pending",
+        });
+      }) as unknown as typeof fetch,
+    });
+    await provider.createCheckout(order, "key-1");
+    const body = JSON.parse(String(seen[0]?.init?.body)) as Record<string, unknown>;
+    expect(body["notification_url"]).toBe(
+      "https://app.exemplo.com/api/webhooks/mercado-pago?source_news=webhooks",
+    );
+  });
+
+  it("appends source_news with & when the notification URL already has a query", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = new MercadoPagoProvider({
+      accessToken: ACCESS_TOKEN,
+      webhookSecret: WEBHOOK_SECRET,
+      notificationUrl: "https://app.exemplo.com/hook?x=1",
+      fetchFn: (async (url: string, init?: RequestInit) => {
+        seen.push({ url, init });
+        return jsonResponse({
+          id: "2c938084726fca480172750000000000",
+          init_point: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+          status: "pending",
+        });
+      }) as unknown as typeof fetch,
+    });
+    await provider.createCheckout(order, "key-1");
+    const body = JSON.parse(String(seen[0]?.init?.body)) as Record<string, unknown>;
+    expect(body["notification_url"]).toBe("https://app.exemplo.com/hook?x=1&source_news=webhooks");
+  });
+
+  it("omits notification_url when none is configured", async () => {
+    const seen: { url: string; init?: RequestInit }[] = [];
+    const provider = providerWith(async (url, init) => {
+      seen.push({ url, init });
+      return jsonResponse({
+        id: "2c938084726fca480172750000000000",
+        init_point: "https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc",
+        status: "pending",
+      });
+    });
+    await provider.createCheckout(order, "key-1");
+    const body = JSON.parse(String(seen[0]?.init?.body)) as Record<string, unknown>;
+    expect("notification_url" in body).toBe(false);
+  });
+
   it("requires the payer email", async () => {
     const provider = providerWith(async () => jsonResponse({}));
     await expect(

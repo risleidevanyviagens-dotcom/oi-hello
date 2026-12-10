@@ -181,6 +181,16 @@ function toCents(amount: unknown): number | null {
   return Math.round(value * 100);
 }
 
+// O Mercado Pago manda os avisos de assinatura nos dois protocolos (IPN
+// legado, sem assinatura e com formato diferente, e Webhooks) quando a URL
+// não pede o formato. `source_news=webhooks` pede só o formato Webhooks e
+// evita o ruído — e as retentativas — do IPN legado. Resolve no código para
+// não pedir à usuária que mude o valor do Secret.
+function withWebhooksOnly(url: string): string {
+  if (url.includes("source_news=")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}source_news=webhooks`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -313,7 +323,7 @@ export class MercadoPagoProvider implements PaymentProvider {
       status: "pending",
     };
     if (this.backUrl) body["back_url"] = this.backUrl;
-    if (this.notificationUrl) body["notification_url"] = this.notificationUrl;
+    if (this.notificationUrl) body["notification_url"] = withWebhooksOnly(this.notificationUrl);
     const data = await this.mp("/preapproval", { method: "POST", body: JSON.stringify(body) });
     const externalId = typeof data["id"] === "string" ? data["id"] : String(data["id"] ?? "");
     const url = typeof data["init_point"] === "string" ? data["init_point"] : "";
