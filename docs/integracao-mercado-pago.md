@@ -1,19 +1,33 @@
 # Integração Mercado Pago — plano de implementação (Criarte Vendas)
 
-**Documento preparado em 09/12/2026. Atualizado em 10/12/2026 após a Leva 22: os passos 3 a 7 foram implementados e publicados (ver "Status da implementação" abaixo). Falta o teste ao vivo com a Risleide, o segredo do webhook + cadastro da URL, as credenciais de produção e a publicação. Nenhum pagamento real aconteceu.**
+**Documento preparado em 09/12/2026. Atualizado em 10/12/2026 após as Levas 22, 23, 24 e 25/25b: pagamento implementado, admin comercial pronto, erro do botão de assinar corrigido e confirmação de pagamento resolvida sem segredo de webhook (busca na API). Falta o teste ao vivo com a Risleide, as credenciais de produção e a publicação. Nenhum pagamento real aconteceu.**
 
-## Status da implementação (Leva 22, 10/12/2026)
+## Status da implementação (Levas 22–25b, 10/12/2026)
 
 - **Decisões fechadas:** pagamento pelo Mercado Pago Assinaturas; básico R$19,90/mês, sem teste grátis, com as 9 ferramentas; premium adiado; créditos de IA adiados (decidir só com o custo real).
 - **Plano básico cadastrado no banco** (`commercial_plans` id `basico` + preço 1990 centavos mensal, BRL, ativo) — verificado em 10/12/2026.
-- **Credenciais de TESTE no Secrets do Lovable:** `MERCADO_PAGO_ACCESS_TOKEN` e `MERCADO_PAGO_PUBLIC_KEY` (aplicação "Criarte Vendas", solução Assinaturas, criada pela Risleide em 10/12/2026). Sem credenciais de produção. **Segredo do webhook ainda não existe** (só depois que houver URL publicada).
-- **Implementado e publicado na `main`** (commits `f3a88f3`, `55553cc`, `4265b33`, `0ae0dc3`):
+- **Credenciais de TESTE no Secrets do Lovable:** `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_PUBLIC_KEY` e `MERCADO_PAGO_NOTIFICATION_URL` (URL da prévia + `/api/webhooks/mercado-pago`, salva em 10/12/2026). Sem credenciais de produção. **Não existe `MERCADO_PAGO_WEBHOOK_SECRET` — e não há como obter um para esta aplicação** (ver "Webhook sem segredo", abaixo).
+- **Implementado e publicado na `main`** (Leva 22, commits `f3a88f3`, `55553cc`, `4265b33`, `0ae0dc3`):
   - Adaptador Mercado Pago em `src/lib/payments.server.ts` (canônico, id `mercado-pago`): PreApproval, cancelamento, reembolso, verificação HMAC do `x-signature` antes de confiar no corpo. O adaptador antigo `src/lib/commercial-payments.server.ts` virou só um reexport depreciado do canônico — não existe mais um segundo adaptador.
   - Livro-caixa em `src/lib/commercial-ledger.server.ts`: dedupe por notificação + retomada, período só anda para frente, divergência de valor ou assinatura inexistente → `review` sem liberar acesso.
   - Rota de webhook `src/routes/api/webhooks/mercado-pago.ts`: corpo cru, POST → 200/400/401/503, GET → 405. Testada localmente (sem assinatura → 401; assinatura forjada → 401).
   - Fluxo de assinatura na Minha Conta (`src/lib/commercial-checkout.ts` + `src/components/account.tsx`): assinar, retomar pagamento pendente, aguardar confirmação, cancelar ao fim do período. Acesso comercial em `src/lib/commercial-access.server.ts` (separado da cota de IA).
-- **Limites conhecidos:** o livro-caixa não usa uma transação única no banco (o Supabase JS não abre transação no Worker) — a retomada é a aproximação segura; endurecer com índice único precisa de autorização separada para mudança no banco. O bloqueio das ferramentas atrás do acesso comercial é decisão de lançamento e **não** foi ligado (as ferramentas continuam abertas). O admin `manageSubscription` continua devolvendo `unavailable`. Testes automatizados: 152/152 com provedor e livro-caixa simulados — **nenhuma chamada real à API do Mercado Pago foi feita deste ambiente**.
-- **Falta:** teste ao vivo com a Risleide (assinatura de teste, sem cobrança real: assinar, pagar, renovar, cancelar, reembolsar, aviso duplicado, aviso falso); segredo do webhook + cadastro da URL do webhook no Mercado Pago (só com URL publicada); credenciais de produção (só depois dos testes); publicar o app no Lovable.
+- **Leva 23 (10/12/2026, commits `ced52a8`, `b77afc4`, `66ddd8e`):** gerenciamento de assinaturas pelo admin — API comercial (`src/lib/commercial-admin.server.ts`: listar, ver, cancelar, reembolsar), painel ligado na aba Assinaturas (`src/components/commercial-subscriptions.tsx`), SQL de endurecimento do livro-caixa só em `docs/commercial-ledger-hardening.sql` (NÃO aplicado — aplicar precisa de autorização separada).
+- **Leva 24 (10/12/2026, commit `77dd736`):** corrigido o erro "Illegal invocation" do botão "Assinar plano básico" na prévia (o `fetch` do Mercado Pago precisava ser ligado ao `globalThis` no Cloudflare Workers). Teste de regressão incluído.
+- **Leva 25/25b (10/12/2026, commits `a8e2465`, `068a9e1`, `26ea34f`, `0381215`):** confirmação de pagamento sem segredo de webhook (ver abaixo) + limite de taxa na rota + sincronização por demanda.
+- **Limites conhecidos:** o livro-caixa não usa uma transação única no banco (o Supabase JS não abre transação no Worker) — a retomada é a aproximação segura; endurecer com índice único precisa de autorização separada para mudança no banco. O bloqueio das ferramentas atrás do acesso comercial é decisão de lançamento e **não** foi ligado (as ferramentas continuam abertas). Testes automatizados: 197/197 com provedor e livro-caixa simulados — **nenhuma chamada real à API do Mercado Pago foi feita deste ambiente**.
+- **Falta:** teste ao vivo com a Risleide (assinatura de teste, sem cobrança real: assinar, pagar, cancelar, reembolsar, aviso duplicado, aviso falso); credenciais de produção (só depois dos testes); publicar o app no Lovable.
+
+### Webhook sem segredo — resolvido por busca na API (Levas 25/25b)
+
+- O painel do Mercado Pago **não tem seção Webhooks para a aplicação de Assinaturas** (confirmado pela Risleide em 10/12/2026: nem no menu, nem na lista de Recursos, nem em Configurações). O segredo do webhook só é gerado ao salvar uma configuração de webhook no painel — método que não existe para Assinaturas (nem para QR Code). Criar outra aplicação não resolve (o segredo é por aplicação).
+- **Decisão aprovada:** sem segredo, o aviso vale só como gatilho não confiável. A verdade vem da busca do recurso na API do Mercado Pago com o Access Token — nunca do corpo do aviso. Com segredo (se um dia houver), o HMAC continua obrigatório e falha fechada.
+- O que foi implementado:
+  - `verifyWebhook` com dois modos (`PaymentProvider.webhookVerification`: `"hmac"` | `"api-lookup"`); sem segredo, pula o HMAC e busca o recurso (`normalize*`).
+  - `createCheckout` envia a `notification_url` com `?source_news=webhooks` (só o formato Webhooks, sem o ruído do IPN legado).
+  - Auditoria honesta: `applyVerifiedEvent` grava `signature_verified` conforme o modo — `true` só com HMAC real; `false` quando a verificação foi por busca na API.
+  - Limite de taxa na rota (`src/lib/webhook-rate-limit.server.ts`): 20 avisos por minuto por IP (`cf-connecting-ip`, senão a primeira entrada de `x-forwarded-for`, senão `"unknown"`); acima do limite, 429 sem tocar no provedor nem no livro-caixa.
+  - Sincronização por demanda: `MercadoPagoProvider.fetchSubscriptionEvent(externalId)` consulta a pré-aprovação (`GET /preapproval/{id}`) e, se autorizada, a fatura mais recente (`GET /authorized_payments/search?preapproval_id={id}&sort=date_created&criteria=desc` + releitura da fatura); server function `syncSubscription` (POST, autenticada, nunca lança exceção) aplica o evento no livro-caixa com `signatureVerified: false`; a Minha Conta chama o sync uma vez ao montar quando a assinatura está pendente e recarrega o dado. **Ressalva:** o comportamento do endpoint `/authorized_payments/search` precisa ser confirmado no teste ao vivo; se ele falhar, o sync devolve "unavailable" e a tela continua mostrando "Aguardando confirmação".
 
 ## Decidido até agora
 
@@ -22,7 +36,7 @@
 - Plano premium virá depois, mais completo, com outro valor a decidir, **no mesmo aplicativo** (sem duplicar o app). Quem quiser migra para o premium; quem não quiser continua no básico de R$19,90.
 - Produto do Mercado Pago para a mensalidade: **Mercado Pago Assinaturas (PreApproval)** — cobrança recorrente automática no cartão; a cliente autoriza uma vez e o Mercado Pago cobra todo mês sozinho. Pix e boleto só servem para pagamento único, não para mensalidade automática.
 
-## 1. O que já existe hoje (conferido no código, HEAD `4a4393b` — ver seção de status acima para o que mudou na Leva 22)
+## 1. O que já existe hoje (conferido no código, HEAD `4a4393b` — ver seção de status acima para o que mudou nas Levas 22–25b; os trechos abaixo são o retrato da época e podem estar desatualizados)
 
 O aplicativo já tem a estrutura de pagamento pronta, mas desligada. Nada cobra hoje.
 
@@ -31,8 +45,8 @@ O aplicativo já tem a estrutura de pagamento pronta, mas desligada. Nada cobra 
 - **Adaptador antigo** (`src/lib/commercial-payments.server.ts`): outra versão mais simples do mesmo adaptador, também com `configuredPaymentProvider()` devolvendo `null` e o aviso "No provider is authorized. Never accept an unsigned event or initiate a charge." **Existem dois arquivos de adaptador** — antes de implementar, decidir qual é o canônico (`payments.server.ts`, usado por `processPaymentWebhook` e pelos testes de pagamento) e não criar um terceiro.
 - **Cálculos financeiros** (`src/lib/payment-finance.ts`): desconto de cupom e resumo de pagamentos (bruto, reembolsos, estornos, líquido) — só aceita registros já conferidos do livro-caixa, nunca avisos crus do webhook.
 - **Planos de IA** (`src/lib/subscriptions.ts`): regras dos planos de IA (limites de texto/imagem, teste grátis em dias) e comandos de admin (salvar plano/cupom, liberar/suspender/cancelar acesso). **Atenção:** `ai_plans`/`user_ai_plans` são cotas de IA, não são a assinatura comercial — não usar como prova de pagamento (ver `docs/ai-admin-database-pending.md`).
-- **Minha Conta** (`src/components/account.tsx` + `src/lib/account-subscription.ts`): lê a assinatura em `commercial_subscriptions` (status, plano, fim do período, cancelamento no fim do período) e mostra na tela. Sem assinatura, mostra que a integração financeira ainda não está disponível e que não dá para contratar ou gerenciar plano por ali. **Só leitura — não há botão de assinar nem de cancelar.**
-- **Admin** (`src/lib/subscription-admin-api.ts`): `manageSubscription` hoje devolve `unavailable` com a mensagem "Gerenciamento de assinaturas aguarda integração do banco de dados." — sem persistência.
+- **Minha Conta** (`src/components/account.tsx` + `src/lib/account-subscription.ts`): lê a assinatura em `commercial_subscriptions` (status, plano, fim do período, cancelamento no fim do período) e mostra na tela. Sem assinatura, mostra que a integração financeira ainda não está disponível e que não dá para contratar ou gerenciar plano por ali. **Só leitura — não há botão de assinar nem de cancelar.** _(Desatualizado: o fluxo de assinatura foi implementado na Leva 22 e a sincronização por demanda na Leva 25b — ver status acima.)_
+- **Admin** (`src/lib/subscription-admin-api.ts`): `manageSubscription` hoje devolve `unavailable` com a mensagem "Gerenciamento de assinaturas aguarda integração do banco de dados." — sem persistência. _(Desatualizado: o gerenciamento comercial de assinaturas foi implementado na Leva 23 — ver status acima.)_
 - **Banco** (confirmado em 07/12/2026): as tabelas comerciais existem e estão **vazias** — `commercial_plans`, `commercial_plan_prices`, `commercial_subscriptions`, `commercial_subscription_events`, `commercial_coupons`, `commercial_coupon_eligibility`, `commercial_coupon_redemptions`, `commercial_payments`, `commercial_payment_webhook_events`. Zero planos, preços, assinaturas, cupons ou pagamentos.
 - **Testes** (`src/test/payments.test.ts`, `src/test/subscriptions.test.ts`, `src/test/commercial-contract.test.ts`): cobrem a validação de eventos, a recusa de webhook sem autenticação e as regras de plano/cupom — com provedor e livro-caixa simulados. Não testam o Mercado Pago de verdade.
 
@@ -42,11 +56,11 @@ O aplicativo já tem a estrutura de pagamento pronta, mas desligada. Nada cobra 
 - [x] Cadastrar o plano básico e o preço de R$19,90/mês no banco (`commercial_plans` + `commercial_plan_prices`, mensal, BRL, 1990 centavos, ativo) — feito em 10/12/2026.
 - [x] Implementar o adaptador Mercado Pago (ver passo 3) — feito na Leva 22, commit `f3a88f3`.
 - [x] Implementar o livro-caixa (`PaymentLedger.applyVerifiedEvent`) com gravação nas tabelas comerciais e controle de duplicata — feito na Leva 22, commit `55553cc`.
-- [x] Criar a rota de webhook que recebe o aviso do Mercado Pago e chama `processPaymentWebhook` com o corpo cru — feito na Leva 22, commit `4265b33`. Falta cadastrar a URL como notificação na aplicação do Mercado Pago (só com URL publicada).
-- [x] Criar o fluxo de assinatura na tela Minha Conta (escolher plano → ir para o Mercado Pago autorizar → voltar) — feito na Leva 22, commit `0ae0dc3`.
+- [x] Criar a rota de webhook que recebe o aviso do Mercado Pago e chama `processPaymentWebhook` com o corpo cru — feito na Leva 22, commit `4265b33`. A URL de notificação NÃO vai no painel do Mercado Pago (para Assinaturas, o painel não aceita): ela está em `MERCADO_PAGO_NOTIFICATION_URL` (Secrets) e é enviada na criação da pré-aprovação, com `?source_news=webhooks` (Leva 25, commit `068a9e1`).
+- [x] Criar o fluxo de assinatura na tela Minha Conta (escolher plano → ir para o Mercado Pago autorizar → voltar) — feito na Leva 22, commit `0ae0dc3`. Sincronização por demanda na Minha Conta (assinatura pendente) — feito na Leva 25b, commit `0381215`.
 - [x] Ligar a liberação/bloqueio do plano no servidor (usar `hasCommercialAccess`; nunca só na tela) — helper `getCommercialAccess`/`requireCommercialAccess` criado; o bloqueio das ferramentas é decisão de lançamento e NÃO foi ligado.
-- [ ] Ligar o gerenciamento de planos no admin (hoje devolve `unavailable`).
-- [ ] Testar tudo com credenciais de teste do Mercado Pago (assinatura, renovação, cancelamento, reembolso, aviso duplicado, aviso falso) antes de ligar de verdade — teste ao vivo com a Risleide, pendente. Testes automatizados com provedor e livro-caixa simulados: 152/152.
+- [x] Ligar o gerenciamento de assinaturas no admin — feito na Leva 23 (commits `ced52a8`, `b77afc4`): listar, ver, cancelar e reembolsar pela aba Assinaturas.
+- [ ] Testar tudo com credenciais de teste do Mercado Pago (assinatura, renovação, cancelamento, reembolso, aviso duplicado, aviso falso) antes de ligar de verdade — teste ao vivo com a Risleide, pendente. Testes automatizados com provedor e livro-caixa simulados: 197/197.
 
 ## 3. Passo a passo da implementação
 
@@ -69,7 +83,7 @@ Um só adaptador, no arquivo canônico (`src/lib/payments.server.ts`), com `id =
 - `createCheckout(order, idempotencyKey)`: criar a pré-aprovação (PreApproval) no servidor com o Access Token — valor do plano, intervalo mensal, moeda BRL, referência do pedido — e devolver `{ externalId, url }`, onde `url` é o `init_point` do Mercado Pago (a cliente autoriza lá). A volta (`back_url`) **não prova pagamento**.
 - `cancelSubscription(externalId, idempotencyKey)`: cancelar a pré-aprovação na API do Mercado Pago.
 - `refund(externalPaymentId, amountCents, idempotencyKey)`: reembolsar pela API de Pagamentos do Mercado Pago.
-- `verifyWebhook(raw, headers)`: conferir o cabeçalho `x-signature` com o segredo do webhook (HMAC, conforme a documentação do Mercado Pago vigente na hora de implementar) **antes** de ler o corpo; depois buscar o recurso na API do Mercado Pago — **nunca confiar só no corpo do aviso**. Devolver o evento normalizado no formato de `paymentEventSchema`.
+- `verifyWebhook(raw, headers)`: conferir o cabeçalho `x-signature` com o segredo do webhook (HMAC, conforme a documentação do Mercado Pago vigente na hora de implementar) **antes** de ler o corpo; depois buscar o recurso na API do Mercado Pago — **nunca confiar só no corpo do aviso**. Devolver o evento normalizado no formato de `paymentEventSchema`. **Exceção (Leva 25):** para a aplicação de Assinaturas não há segredo de webhook no painel — sem segredo, o HMAC é pulado e o aviso vale só como gatilho; a verdade vem da busca do recurso na API (modo `"api-lookup"`), e o livro-caixa registra `signature_verified: false` nesse caso.
 - Capacidades: `pix: false` e `recurringPix: false` para a assinatura (mensalidade automática é no cartão); `card: true`, `recurringCard: true`, `refunds: true`, `coupons: true` (cupom é validado no servidor, antes de criar a assinatura, com os limites de `commercial_coupons`).
 
 ### Passo 4 — Livro-caixa (`PaymentLedger.applyVerifiedEvent`)
@@ -80,7 +94,7 @@ Uma transação só no banco: registrar o aviso em `commercial_payment_webhook_e
 
 ### Passo 5 — Rota de webhook
 
-Criar a rota no servidor que recebe o POST do Mercado Pago **com o corpo cru (bytes, sem converter para JSON antes)**, chama `processPaymentWebhook(corpoCru, headers, provider, ledger)` e devolve o status dela (200 aplicado/duplicado, 401 não autorizado, 400 inválido, 503 tentar de novo). Cadastrar essa URL como notificação na aplicação do Mercado Pago. Sem essa rota, o aplicativo nunca fica sabendo que pagou.
+Criar a rota no servidor que recebe o POST do Mercado Pago **com o corpo cru (bytes, sem converter para JSON antes)**, chama `processPaymentWebhook(corpoCru, headers, provider, ledger)` e devolve o status dela (200 aplicado/duplicado, 401 não autorizado, 400 inválido, 429 limite de taxa, 503 tentar de novo). Para Assinaturas, a URL de notificação NÃO é cadastrada no painel: ela vai em `MERCADO_PAGO_NOTIFICATION_URL` (Secrets) e é enviada na criação da pré-aprovação, com `?source_news=webhooks`. Sem essa rota, o aplicativo nunca fica sabendo que pagou — e sem o webhook, a sincronização por demanda na Minha Conta é o caminho de reserva.
 
 ### Passo 6 — Fluxo de assinatura na tela
 
@@ -98,14 +112,14 @@ Com credenciais de teste e o simulador de notificações do Mercado Pago: assina
 
 1. **Conta no Mercado Pago** — a conta que vai receber o dinheiro das assinaturas. ✅ Feito (10/12/2026).
 2. **Criar uma aplicação em "Suas integrações"** no painel de desenvolvedores do Mercado Pago — é lá que saem as chaves. ✅ Feito (10/12/2026, aplicação "Criarte Vendas", solução Assinaturas).
-3. **Guardar as chaves no lugar seguro (Secrets)**, pelo caminho seguro, uma de cada vez, quando for pedido: Access Token (só no servidor), chave pública e segredo do webhook. **Nunca mandar senha, chave ou código por mensagem, e nunca colocar no GitHub.** ✅ Feito para as chaves de TESTE (10/12/2026). Falta: segredo do webhook (só com URL publicada) e, depois dos testes, as chaves de produção.
+3. **Guardar as chaves no lugar seguro (Secrets)**, pelo caminho seguro, uma de cada vez, quando for pedido: Access Token (só no servidor), chave pública e segredo do webhook. **Nunca mandar senha, chave ou código por mensagem, e nunca colocar no GitHub.** ✅ Feito para as chaves de TESTE (10/12/2026). O segredo do webhook NÃO pode ser obtido para a aplicação de Assinaturas (o painel não tem a seção Webhooks) — resolvido por busca na API (Leva 25/25b, ver status acima). Falta, depois dos testes, as chaves de produção.
 4. **Confirmar o nome do plano e o que ele libera** antes de ligar, porque a assinatura é criada com esses dados. ✅ Feito: Básico, 9 ferramentas, R$19,90/mês, sem teste grátis.
 5. **Testar junto** uma assinatura de teste (sem cobrança real) antes de ligar para valer. ⏳ Pendente — próximo passo.
 
 ## 5. O que nunca fazer
 
 - Nunca colocar Access Token, segredo do webhook ou qualquer chave no repositório, no navegador ou no chat.
-- Nunca liberar plano porque a cliente disse que pagou ou porque a tela de volta do pagamento apareceu — só vale o aviso conferido do Mercado Pago.
+- Nunca liberar plano porque a cliente disse que pagou ou porque a tela de volta do pagamento apareceu — só vale o recurso buscado na API do Mercado Pago (pelo aviso conferido ou pela sincronização por demanda), nunca o corpo do aviso nem o retorno do checkout.
 - Nunca guardar pagamento ou assinatura no `localStorage` do navegador — só no banco, pelo servidor.
 - Nunca ligar a cobrança de verdade sem testar renovação, cancelamento, reembolso e aviso duplicado com credenciais de teste.
 - Nunca usar `ai_plans`/`user_ai_plans` como prova de pagamento — são cotas de IA, não assinatura comercial.
