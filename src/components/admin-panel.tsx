@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getAdminData, getAdminHistory, manageAdmin } from "../lib/admin-management";
+import { CommercialSubscriptions } from "./commercial-subscriptions";
 import { IndividualAccess } from "./individual-access";
 import { IMAGE_MODEL, TEXT_MODEL, allowedModels } from "../lib/ai-models";
 import { toolNames } from "../lib/individual-access";
@@ -278,59 +279,62 @@ export function AdminPanel() {
             </fieldset>
           )}
           {tab === 3 && (
-            <fieldset disabled={busy} className="grid gap-2">
-              <legend>Acesso individual à IA</legend>
-              <select className={field} value={user} onChange={(e) => setUser(e.target.value)}>
-                <option value="">Selecione usuária</option>
-                {data.users.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.email || u.id}
-                  </option>
-                ))}
-              </select>
-              <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
-                <option value="">Selecione plano</option>
-                {data.plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <label>
-                Vencimento{" "}
-                <input
-                  className={field}
-                  type="date"
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
-              {(["active", "trial", "suspended", "cancelled"] as const).map((status) => (
-                <button
-                  key={status}
-                  className={action}
-                  disabled={!user || !plan || !end}
-                  onClick={() =>
-                    change({
-                      action: "assign",
-                      user_id: user,
-                      plan_id: plan,
-                      status,
-                      ends_at: new Date(end + "T23:59:59-03:00").toISOString(),
-                    })
-                  }
-                >
-                  {
+            <>
+              <CommercialSubscriptions users={data.users} />
+              <fieldset disabled={busy} className="grid gap-2">
+                <legend>Acesso individual à IA</legend>
+                <select className={field} value={user} onChange={(e) => setUser(e.target.value)}>
+                  <option value="">Selecione usuária</option>
+                  {data.users.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.email || u.id}
+                    </option>
+                  ))}
+                </select>
+                <select className={field} value={plan} onChange={(e) => setPlan(e.target.value)}>
+                  <option value="">Selecione plano</option>
+                  {data.plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <label>
+                  Vencimento{" "}
+                  <input
+                    className={field}
+                    type="date"
+                    value={end}
+                    onChange={(e) => setEnd(e.target.value)}
+                  />
+                </label>
+                {(["active", "trial", "suspended", "cancelled"] as const).map((status) => (
+                  <button
+                    key={status}
+                    className={action}
+                    disabled={!user || !plan || !end}
+                    onClick={() =>
+                      change({
+                        action: "assign",
+                        user_id: user,
+                        plan_id: plan,
+                        status,
+                        ends_at: new Date(end + "T23:59:59-03:00").toISOString(),
+                      })
+                    }
+                  >
                     {
-                      active: "Liberar acesso",
-                      trial: "Acesso temporário",
-                      suspended: "Suspender",
-                      cancelled: "Cancelar",
-                    }[status]
-                  }
-                </button>
-              ))}
-            </fieldset>
+                      {
+                        active: "Liberar acesso",
+                        trial: "Acesso temporário",
+                        suspended: "Suspender",
+                        cancelled: "Cancelar",
+                      }[status]
+                    }
+                  </button>
+                ))}
+              </fieldset>
+            </>
           )}
           {(tab === 4 || tab === 5 || tab === 6) && (
             <>
