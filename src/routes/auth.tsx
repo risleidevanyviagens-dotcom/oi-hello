@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { Heart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SocialButtons } from "@/components/social-buttons";
 import { AppNotice } from "@/components/app-confirm";
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
   head: () => ({ meta: [{ title: "Entrar | Criarte Vendas" }] }),
 });
-const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const linkButton =
+  "flex min-h-11 w-full items-center justify-center rounded-2xl px-4 py-2 font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98]";
 function AuthPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"entrar" | "criar" | "recuperar">("entrar");
@@ -53,21 +57,38 @@ function AuthPage() {
   }
   const title = mode === "entrar" ? "Entrar" : mode === "criar" ? "Criar conta" : "Recuperar senha";
   return (
-    <main className="min-h-screen bg-[#FFF7F1] px-5 py-10 text-[#563944]">
-      <section className="mx-auto max-w-sm space-y-5 rounded-2xl border border-[#F5DFE5] bg-white p-6">
-        <div>
-          <p className="text-2xl font-semibold tracking-tight text-[#895A68]">Criarte Vendas</p>
-          <p className="text-xs text-[#895A68]">Criarte com Propósito</p>
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10 text-[#563944]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -right-16 h-56 w-56 rounded-full bg-[#F5DFE5] blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-20 -left-16 h-56 w-56 rounded-full bg-[#E9EEF0] blur-3xl"
+      />
+      <section className="cv-rise relative w-full max-w-sm space-y-5 rounded-[2rem] border border-[#F5DFE5] bg-white p-6 shadow-[0_24px_45px_-24px_rgba(137,90,104,0.55)] sm:p-8">
+        <div className="text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-gradient-to-br from-[#C68C9D] to-[#895A68] text-white shadow-[0_12px_20px_-10px_rgba(137,90,104,0.8)]">
+            <Heart size={28} fill="currentColor" />
+          </span>
+          <p className="mt-3 text-2xl font-semibold tracking-tight text-[#895A68]">
+            Criarte Vendas
+          </p>
+          <p className="text-xs text-[#A06B7C]">Criarte com Propósito</p>
         </div>
-        <h1 className="text-xl font-semibold">{title}</h1>
+        <h1 className="text-center text-xl font-semibold">{title}</h1>
         {mode !== "recuperar" && (
           <>
             <SocialButtons onError={(m) => show(m, true)} />
-            <p className="text-center text-xs text-[#75535e]">ou use seu e-mail</p>
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="h-px flex-1 bg-[#F5DFE5]" />
+              <span className="text-xs text-[#75535e]">ou use seu e-mail</span>
+              <span aria-hidden="true" className="h-px flex-1 bg-[#F5DFE5]" />
+            </div>
           </>
         )}
-        <form onSubmit={submit} className="space-y-3">
-          <label className="block space-y-1 text-sm font-medium">
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block text-sm font-medium">
             <span>E-mail</span>
             <input
               className={input}
@@ -78,7 +99,7 @@ function AuthPage() {
             />
           </label>
           {mode !== "recuperar" && (
-            <label className="block space-y-1 text-sm font-medium">
+            <label className="block text-sm font-medium">
               <span>Senha</span>
               <input
                 className={input}
@@ -91,16 +112,16 @@ function AuthPage() {
           )}
           <button
             disabled={busy}
-            className="w-full rounded-xl bg-[#895A68] px-4 py-3 text-sm font-semibold text-white"
+            className="min-h-[52px] w-full rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-4 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50"
           >
             {mode === "entrar" ? "Entrar" : mode === "criar" ? "Criar conta" : "Enviar link"}
           </button>
         </form>
         <AppNotice message={notice} error={error} />
-        <div className="flex flex-col gap-2 text-sm text-[#895A68]">
+        <div className="space-y-1 text-sm">
           {mode !== "entrar" && (
             <button
-              className="underline"
+              className={linkButton}
               onClick={() => {
                 setMode("entrar");
                 show("");
@@ -111,7 +132,7 @@ function AuthPage() {
           )}
           {mode !== "criar" && (
             <button
-              className="underline"
+              className={linkButton}
               onClick={() => {
                 setMode("criar");
                 show("");
@@ -122,7 +143,7 @@ function AuthPage() {
           )}
           {mode === "entrar" && (
             <button
-              className="underline"
+              className={linkButton}
               onClick={() => {
                 setMode("recuperar");
                 show("");

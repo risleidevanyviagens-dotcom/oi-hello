@@ -27,7 +27,7 @@ const google = (
   </svg>
 );
 const base =
-  "flex w-full items-center justify-center gap-[10px] rounded-xl px-3 py-3 text-sm font-medium";
+  "flex min-h-[52px] w-full items-center justify-center gap-[10px] rounded-2xl px-4 py-3 text-base font-medium transition active:scale-[0.98]";
 export function SocialButtons({ onError }: { onError: (m: string) => void }) {
   async function go(provider: "google" | "lovable") {
     const r = await lovable.auth.signInWithOAuth(provider, {
@@ -37,18 +37,18 @@ export function SocialButtons({ onError }: { onError: (m: string) => void }) {
     else if (!r.redirected) window.location.assign("/");
   }
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <button
         type="button"
         onClick={() => void go("google")}
-        className={base + " border border-[#747775] bg-white text-[#1F1F1F]"}
+        className={base + " border border-[#DADCE0] bg-white text-[#1F1F1F] hover:bg-[#F8F9FA]"}
       >
         {google}Continuar com Google
       </button>
       <button
         type="button"
         onClick={() => void go("lovable")}
-        className={base + " border border-[#C68C9D] bg-white text-[#895A68]"}
+        className={base + " border border-[#E4C7D0] bg-white text-[#895A68] hover:bg-[#FDF3F6]"}
       >
         <LovableMark className="size-[18px]" />
         Continuar com Lovable
