@@ -93,8 +93,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.923 0.025 359.166);
-  --input: oklch(0.702 0.074 359.980);
-  --ring: oklch(0.702 0.074 359.980);
+  --input: oklch(0.702 0.074 359.98);
+  --ring: oklch(0.702 0.074 359.98);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -107,7 +107,7 @@
   --sidebar-accent: oklch(0.923 0.025 359.166);
   --sidebar-accent-foreground: oklch(0.382 0.044 354.949);
   --sidebar-border: oklch(0.923 0.025 359.166);
-  --sidebar-ring: oklch(0.702 0.074 359.980);
+  --sidebar-ring: oklch(0.702 0.074 359.98);
 }
 
 .dark {
@@ -151,8 +151,62 @@
     border-color: var(--color-border);
   }
 
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     background-color: var(--color-background);
+    /* Véu rosé suave no topo, na identidade Criarte Vendas. */
+    background-image: radial-gradient(
+      120% 55% at 50% 0%,
+      color-mix(in oklch, var(--secondary) 60%, transparent),
+      transparent 65%
+    );
+    background-attachment: fixed;
     color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Entrada suave dos cartões da página inicial. */
+@keyframes cv-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cv-rise {
+  animation: cv-rise 0.45s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv-rise {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }

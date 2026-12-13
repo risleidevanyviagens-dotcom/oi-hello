@@ -13,7 +13,7 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
-const shell = "min-h-screen bg-[#FFF7F1] p-6 text-[#563944]";
+const shell = "flex min-h-screen items-center justify-center px-5 py-10 text-[#563944]";
 function AuthenticatedLayout() {
   const { userId } = Route.useRouteContext();
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -36,19 +36,25 @@ function AuthenticatedLayout() {
   if (state === "loading")
     return (
       <main className={shell}>
-        <p role="status" className="text-center">
-          Carregando seus dados…
-        </p>
+        <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#F5DFE5] bg-white p-8 text-center shadow-[0_18px_40px_-24px_rgba(137,90,104,0.5)]">
+          <span
+            aria-hidden="true"
+            className="mx-auto block h-10 w-10 animate-spin rounded-full border-4 border-[#F5DFE5] border-t-[#895A68]"
+          />
+          <p role="status" className="font-medium">
+            Carregando seus dados…
+          </p>
+        </div>
       </main>
     );
   if (state === "error")
     return (
       <main className={shell}>
-        <section className="mx-auto max-w-md space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-6">
+        <section className="w-full max-w-md space-y-4 rounded-3xl border border-[#F5DFE5] bg-white p-6 shadow-[0_18px_40px_-24px_rgba(137,90,104,0.5)] sm:p-8">
           <p>Não foi possível carregar seus dados. Verifique sua conexão.</p>
           <button
             onClick={() => void load()}
-            className="rounded-xl bg-[#895A68] px-4 py-2 text-white"
+            className="min-h-12 w-full rounded-2xl bg-[#895A68] px-5 py-3 font-semibold text-white transition hover:bg-[#7A4F5D] active:scale-[0.98] sm:w-auto"
           >
             Tentar novamente
           </button>
@@ -83,7 +89,7 @@ function AuthenticatedLayout() {
                   }
                   setBusy(false);
                 }}
-                className="rounded-xl bg-[#895A68] px-4 py-2 font-semibold text-white"
+                className="min-h-12 rounded-2xl bg-[#895A68] px-5 py-3 font-semibold text-white transition hover:bg-[#7A4F5D] active:scale-[0.98] disabled:opacity-50"
               >
                 Importar para minha conta
               </button>
@@ -93,7 +99,7 @@ function AuthenticatedLayout() {
                   dismissBackup();
                   setBackup(false);
                 }}
-                className="rounded-xl border border-[#C68C9D] bg-white px-4 py-2 text-[#895A68]"
+                className="min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-5 py-3 font-semibold text-[#895A68] transition hover:border-[#C68C9D] active:scale-[0.98] disabled:opacity-50"
               >
                 Não são meus
               </button>
