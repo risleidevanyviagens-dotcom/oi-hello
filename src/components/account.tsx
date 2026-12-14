@@ -17,9 +17,28 @@ import {
   syncSubscription,
 } from "../lib/commercial-checkout";
 import { AdminPanel } from "./admin-panel";
-const panel = "space-y-4 rounded-2xl border border-[#F5DFE5] bg-white p-5";
-const input = "w-full rounded-xl border border-[#C68C9D] bg-white px-3 py-2 text-sm";
-const button = "rounded-xl bg-[#895A68] px-4 py-3 text-sm font-semibold text-white";
+const panel =
+  "cv-rise space-y-5 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const button =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const outlineButton =
+  "min-h-[52px] rounded-2xl border border-[#C68C9D] bg-white px-5 py-3 text-base font-semibold text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
+const rowButton =
+  "flex min-h-[52px] w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#F5DFE5] bg-white px-4 py-3 text-left text-base text-[#563944] transition hover:bg-[#FDF3F6] active:scale-[0.99]";
+const softButton =
+  "inline-flex min-h-11 items-center justify-center rounded-full bg-[#F5DFE5] px-4 py-2 text-sm font-semibold text-[#895A68] transition hover:bg-[#EFD3DC] active:scale-[0.98]";
+function SectionTitle({ icon: Icon, children }: { icon: typeof UserRound; children: string }) {
+  return (
+    <h2 className="flex items-center gap-3 text-lg font-semibold text-[#563944]">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#F5DFE5] text-[#895A68]">
+        <Icon size={20} />
+      </span>
+      {children}
+    </h2>
+  );
+}
 export function Account() {
   const [draft, setDraft] = useState<Profile>({ ...emptyProfile });
   const [ready, setReady] = useState(false);
@@ -78,7 +97,7 @@ export function Account() {
     multiline = false,
   ) {
     return (
-      <label className="block space-y-1 text-sm font-medium">
+      <label className="block text-sm font-medium text-[#563944]">
         <span>{label}</span>
         {multiline ? (
           <textarea
@@ -103,23 +122,23 @@ export function Account() {
   function image(key: "photo" | "logo", label: string) {
     return (
       <div className="space-y-2">
-        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm font-medium text-[#563944]">{label}</p>
         <div className="flex flex-wrap items-center gap-3">
           {draft[key] ? (
             <img
               src={draft[key]}
               alt={label}
-              className="h-20 w-20 rounded-xl border border-[#F5DFE5] object-contain"
+              className="h-20 w-20 rounded-2xl border border-[#F5DFE5] bg-white object-contain"
             />
           ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#F5DFE5]">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#F5DFE5] text-[#895A68]">
               <UserRound />
             </div>
           )}
           <label className="text-sm">
-            <span className="block">Selecionar imagem</span>
+            <span className="block font-medium text-[#563944]">Selecionar imagem</span>
             <input
-              className="max-w-full text-xs"
+              className="mt-1.5 max-w-full text-sm text-[#75535e] file:mr-3 file:min-h-11 file:rounded-full file:border-0 file:bg-[#F5DFE5] file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-[#895A68]"
               type="file"
               accept="image/jpeg,image/png,image/webp"
               disabled={loadingImage}
@@ -130,7 +149,7 @@ export function Account() {
             />
           </label>
           {draft[key] && (
-            <button type="button" className="text-sm underline" onClick={() => change(key, "")}>
+            <button type="button" className={softButton} onClick={() => change(key, "")}>
               Remover
             </button>
           )}
@@ -140,15 +159,13 @@ export function Account() {
   }
   return (
     <div className="space-y-5">
-      <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">
+      <p className="cv-rise rounded-[1.75rem] border border-[#F5DFE5] bg-gradient-to-br from-[#FDF3F6] to-white p-4 text-sm leading-relaxed text-[#75535e] shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-5">
         Seus dados ficam salvos na sua conta e aparecem em qualquer aparelho em que você entrar.
       </p>
       <AdminAccess />
       <form onSubmit={save} className="space-y-5">
         <section className={panel}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <UserRound /> Dados pessoais
-          </h2>
+          <SectionTitle icon={UserRound}>Dados pessoais</SectionTitle>
           {image("photo", "Foto de perfil")}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("name", "Nome completo")}
@@ -157,9 +174,7 @@ export function Account() {
           </div>
         </section>
         <section className={panel}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <Store /> Perfil do negócio
-          </h2>
+          <SectionTitle icon={Store}>Perfil do negócio</SectionTitle>
           {image("logo", "Logotipo")}
           <div className="grid gap-4 sm:grid-cols-2">
             {field("business", "Nome do ateliê")}
@@ -185,13 +200,11 @@ export function Account() {
           </div>
         </section>
         <section className={panel}>
-          <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <Palette /> Personalização da comunicação
-          </h2>
-          <p className="text-sm">
+          <SectionTitle icon={Palette}>Personalização da comunicação</SectionTitle>
+          <p className="text-sm leading-relaxed text-[#75535e]">
             Esses dados ficarão disponíveis para a futura integração com a inteligência artificial.
           </p>
-          <label className="block space-y-1 text-sm">
+          <label className="block text-sm font-medium text-[#563944]">
             <span>Tom de comunicação preferido</span>
             <select
               className={input}
@@ -233,26 +246,22 @@ export function Account() {
         <AppNotice message={notice} error={error} />
       </form>
       <section className={panel}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <CreditCard /> Minha assinatura
-        </h2>
+        <SectionTitle icon={CreditCard}>Minha assinatura</SectionTitle>
         <AccountSubscription />
         <AccountConsumption />
       </section>
       <section className={panel}>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <Settings /> Configurações e suporte
-        </h2>
-        <p className="text-sm">Edite seus dados pessoais e do negócio nos campos acima.</p>
+        <SectionTitle icon={Settings}>Configurações e suporte</SectionTitle>
+        <p className="text-sm leading-relaxed text-[#75535e]">
+          Edite seus dados pessoais e do negócio nos campos acima.
+        </p>
         <PasswordChange />
         {["Central de ajuda", "Termos de uso", "Política de privacidade"].map((label) => (
-          <button
-            key={label}
-            disabled
-            className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#F5DFE5] p-3 text-left text-sm opacity-70"
-          >
+          <button key={label} disabled className={rowButton + " opacity-70"}>
             <span>{label}</span>
-            <span>Em breve</span>
+            <span className="rounded-full bg-[#F5DFE5] px-3 py-1 text-xs font-semibold text-[#895A68]">
+              Em breve
+            </span>
           </button>
         ))}
         <SignOut />
@@ -292,17 +301,16 @@ function PasswordChange() {
   }
   if (!open)
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#F5DFE5] p-3 text-left text-sm"
-      >
+      <button type="button" onClick={() => setOpen(true)} className={rowButton}>
         <span>Alterar senha</span>
       </button>
     );
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-[#F5DFE5] p-3">
-      <label className="block space-y-1 text-sm">
+    <form
+      onSubmit={submit}
+      className="space-y-4 rounded-[1.5rem] border border-[#F5DFE5] bg-[#FDF3F6] p-4 sm:p-5"
+    >
+      <label className="block text-sm font-medium text-[#563944]">
         <span>Senha atual</span>
         <input
           className={input}
@@ -311,7 +319,7 @@ function PasswordChange() {
           onChange={(e) => setCurrent(e.target.value)}
         />
       </label>
-      <label className="block space-y-1 text-sm">
+      <label className="block text-sm font-medium text-[#563944]">
         <span>Nova senha</span>
         <input
           className={input}
@@ -320,11 +328,11 @@ function PasswordChange() {
           onChange={(e) => setNext(e.target.value)}
         />
       </label>
-      <div className="flex flex-wrap gap-2">
-        <button className={button}>Salvar nova senha</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className={button + " w-full sm:w-auto"}>Salvar nova senha</button>
         <button
           type="button"
-          className="text-sm underline"
+          className={softButton}
           onClick={() => {
             setOpen(false);
             setNotice("");
@@ -348,11 +356,7 @@ function SignOut() {
     navigate({ to: "/auth", replace: true });
   }
   return (
-    <button
-      type="button"
-      onClick={() => void out()}
-      className="flex w-full flex-wrap justify-between gap-2 rounded-xl border border-[#C68C9D] p-3 text-left text-sm font-semibold text-[#895A68]"
-    >
+    <button type="button" onClick={() => void out()} className={outlineButton + " w-full"}>
       <span>Sair da conta</span>
     </button>
   );
@@ -467,16 +471,26 @@ function AccountSubscription() {
     }
   }
 
-  if (failed) return <p className="text-sm">Não foi possível consultar a assinatura.</p>;
-  if (data === undefined) return <p className="text-sm">Consultando assinatura...</p>;
+  if (failed)
+    return (
+      <p className="text-sm leading-relaxed text-[#75535e]">
+        Não foi possível consultar a assinatura.
+      </p>
+    );
+  if (data === undefined)
+    return <p className="text-sm leading-relaxed text-[#75535e]">Consultando assinatura...</p>;
   if (data === null)
     return (
-      <div className="space-y-3 text-sm">
+      <div className="space-y-4 text-sm leading-relaxed text-[#563944]">
         <p>
           Você ainda não tem uma assinatura. Plano Básico — R$19,90 por mês, com as 9 ferramentas.
           Sem teste grátis: a cobrança começa na assinatura.
         </p>
-        <button className={button} disabled={busy} onClick={() => void subscribe()}>
+        <button
+          className={button + " w-full sm:w-auto"}
+          disabled={busy}
+          onClick={() => void subscribe()}
+        >
           Assinar plano básico
         </button>
         <AppNotice message={notice} />
@@ -488,10 +502,15 @@ function AccountSubscription() {
   const canSubscribeAgain = ["suspended", "cancelled", "expired"].includes(data.status);
 
   return (
-    <div className="space-y-3 text-sm">
-      <div className="space-y-2 border-b border-[#F5DFE5] pb-2">
+    <div className="space-y-4 text-sm leading-relaxed text-[#563944]">
+      <div className="space-y-2.5 rounded-[1.5rem] border border-[#F5DFE5] bg-[#FDF3F6] p-4 sm:p-5">
         <p>Plano contratado: {data.plan ?? "Nome indisponível"}</p>
-        <p>Status registrado: {subscriptionStatusLabels[data.status] ?? "Indisponível"}</p>
+        <p className="flex flex-wrap items-center gap-2">
+          Status registrado:
+          <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#895A68]">
+            {subscriptionStatusLabels[data.status] ?? "Indisponível"}
+          </span>
+        </p>
         {data.periodEnd && (
           <p>
             Fim do período:{" "}
@@ -501,19 +520,29 @@ function AccountSubscription() {
           </p>
         )}
         {data.cancelAtPeriodEnd && <p>Cancelamento programado para o fim do período.</p>}
-        {data.hasAccess && <p>Acesso liberado.</p>}
+        {data.hasAccess && (
+          <p>
+            <span className="inline-flex rounded-full bg-[#F5DFE5] px-3 py-1 text-xs font-semibold text-[#895A68]">
+              Acesso liberado.
+            </span>
+          </p>
+        )}
       </div>
       {needsPayment && (
         <>
           <p>Aguardando confirmação do pagamento.</p>
-          <button className={button} disabled={busy} onClick={() => void subscribe()}>
+          <button
+            className={button + " w-full sm:w-auto"}
+            disabled={busy}
+            onClick={() => void subscribe()}
+          >
             Continuar pagamento
           </button>
         </>
       )}
       {canCancel && (
         <button
-          className="rounded-xl border border-[#C68C9D] px-4 py-3 text-sm font-semibold text-[#895A68]"
+          className={outlineButton + " w-full sm:w-auto"}
           disabled={busy}
           onClick={() =>
             setConfirm({
@@ -528,7 +557,11 @@ function AccountSubscription() {
         </button>
       )}
       {canSubscribeAgain && (
-        <button className={button} disabled={busy} onClick={() => void subscribe()}>
+        <button
+          className={button + " w-full sm:w-auto"}
+          disabled={busy}
+          onClick={() => void subscribe()}
+        >
           Assinar novamente
         </button>
       )}
@@ -555,7 +588,7 @@ function AccountConsumption() {
     };
   }, []);
   return (
-    <div className="space-y-2 rounded-xl border border-[#F5DFE5] p-3 text-sm">
+    <div className="space-y-2.5 rounded-[1.5rem] border border-[#F5DFE5] bg-[#FDF3F6] p-4 text-sm leading-relaxed text-[#563944] sm:p-5">
       <h3 className="font-semibold">Meu consumo de IA</h3>
       {failed && <p>Não foi possível consultar o consumo.</p>}
       {!data && !failed && <p>Carregando...</p>}
@@ -609,11 +642,16 @@ function AdminAccess() {
       active = false;
     };
   }, []);
-  if (failed) return <p className="text-sm">Não foi possível verificar as permissões da conta.</p>;
+  if (failed)
+    return (
+      <p className="text-sm leading-relaxed text-[#75535e]">
+        Não foi possível verificar as permissões da conta.
+      </p>
+    );
   if (!allowed) return null;
   return (
     <section className={panel}>
-      <button type="button" className={button} onClick={() => setOpen(!open)}>
+      <button type="button" className={button + " w-full sm:w-auto"} onClick={() => setOpen(!open)}>
         {open ? "Fechar Painel Administrativo" : "Painel Administrativo"}
       </button>
       {open && <AdminPanel />}
