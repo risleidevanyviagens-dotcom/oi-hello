@@ -23,10 +23,14 @@ export type CalendarShortcut =
   | "Preciso Vender Hoje"
   | "Meus Produtos";
 const key = "criarte-vendas-v1-campaigns";
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm",
-  input = "mt-1 w-full rounded-xl border border-[#C68C9D] p-3 text-base",
-  button = "rounded-xl border border-[#C68C9D] px-3 py-2 text-sm",
-  primary = "rounded-xl bg-[#895A68] px-4 py-3 text-white";
+const panel =
+    "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6",
+  input =
+    "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]",
+  button =
+    "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50",
+  primary =
+    "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
 const months = [
   "Janeiro",
   "Fevereiro",
@@ -142,21 +146,21 @@ export function CommercialCalendar({
           <button className={button} disabled={year <= 1900} onClick={() => setYear(year - 1)}>
             Anterior
           </button>
-          <h2 className="text-xl font-semibold">{year}</h2>
+          <h2 className="text-xl font-semibold tracking-tight text-[#563944]">{year}</h2>
           <button className={button} disabled={year >= 2100} onClick={() => setYear(year + 1)}>
             Próximo
           </button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {months.map((m, i) => (
-            <div key={m} className="rounded-xl border border-[#F5DFE5] p-3">
+            <div key={m} className="rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] p-4">
               <h3 className="font-semibold">{m}</h3>
               {dates
                 .filter((o) => Number(o.date.slice(5, 7)) === i + 1)
                 .map((o) => (
                   <button
                     key={o.id}
-                    className="mt-2 block w-full rounded-lg bg-[#F5DFE5] p-2 text-left text-sm"
+                    className="mt-2 block min-h-12 w-full rounded-2xl bg-[#FDF3F6] px-4 py-3 text-left text-base text-[#563944] transition hover:bg-[#F5DFE5] active:scale-[0.99]"
                     disabled={busy}
                     onClick={() => open(o)}
                   >
@@ -171,7 +175,7 @@ export function CommercialCalendar({
       {c && (
         <>
           <section className={panel}>
-            <h2 className="text-xl font-semibold">
+            <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
               {c.occasion.name} — {fmt(c.occasion.date)}
             </h2>
             <p>
@@ -225,12 +229,18 @@ export function CommercialCalendar({
             <AppNotice message={notice} error={error} />
           </section>
           <section className={panel}>
-            <h2 className="text-xl font-semibold">Planejamento da campanha</h2>
+            <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+              Planejamento da campanha
+            </h2>
             <p>Selecione seus produtos</p>
             {catalog.map((p) => (
-              <label key={p.id} className="flex gap-2">
+              <label
+                key={p.id}
+                className="flex min-h-12 items-center gap-3 rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] px-4 py-3"
+              >
                 <input
                   type="checkbox"
+                  className="h-6 w-6 shrink-0 accent-[#895A68]"
                   disabled={busy}
                   checked={c.productIds.includes(p.id)}
                   onChange={() => {
@@ -245,7 +255,12 @@ export function CommercialCalendar({
                 {p.name}
               </label>
             ))}
-            {!catalog.length && <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para montar esta campanha.</p>}
+            {!catalog.length && (
+              <p className="text-sm">
+                Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para
+                montar esta campanha.
+              </p>
+            )}
             <label className="block text-sm">
               Meta de faturamento (R$)
               <input
@@ -291,9 +306,10 @@ export function CommercialCalendar({
               Etapas ({c.done.length}/{tasks.length})
             </p>
             {tasks.map((t, i) => (
-              <label key={t} className="flex gap-2 rounded-xl bg-[#F5DFE5] p-3">
+              <label key={t} className="flex gap-2 rounded-2xl bg-[#FDF3F6] p-4">
                 <input
                   type="checkbox"
+                  className="h-6 w-6 shrink-0 accent-[#895A68]"
                   checked={c.done.includes(i)}
                   onChange={() =>
                     setC({

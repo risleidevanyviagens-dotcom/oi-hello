@@ -8,10 +8,14 @@ import type { OfferDraft, OfferItem, OfferSeed, OfferType } from "../lib/offers"
 type Product = Record<string, string>;
 type Saved = { id: string; draft: OfferDraft };
 const key = "criarte-vendas-v1-offers";
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm";
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
-const secondary = "rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
+const panel =
+  "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
 function read<T>(k: string): T[] {
   const x = JSON.parse(localStorage.getItem(k) || "[]");
   if (!Array.isArray(x)) throw Error("Dados inválidos");
@@ -249,7 +253,9 @@ export function Offers({
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <section className={panel}>
-        <h2 className="text-xl font-semibold">1. Produto e tipo de oferta</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          1. Produto e tipo de oferta
+        </h2>
         <label className="block text-sm font-medium">
           Tipo de oferta
           <select
@@ -298,7 +304,9 @@ export function Offers({
         </p>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">2. Resultado automático</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          2. Resultado automático
+        </h2>
         {result ? (
           <div className="space-y-3" aria-live="polite">
             {[
@@ -350,7 +358,7 @@ export function Offers({
         )}
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">3. Divulgação</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">3. Divulgação</h2>
         <Field
           label="Quantidade disponível (ofertas)"
           type="number"
@@ -398,7 +406,9 @@ export function Offers({
         <AppNotice message={notice} error={error} />
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">Sugestões de divulgação com IA</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          Sugestões de divulgação com IA
+        </h2>
         <p className="text-sm">
           A IA usa os valores calculados da oferta. A geração depende da autorização e dos limites
           da sua conta.
@@ -434,11 +444,11 @@ export function Offers({
         )}
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">Ofertas salvas</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">Ofertas salvas</h2>
         {!saved.length && (
           <p className="text-sm">
-            Você ainda não salvou nenhuma oferta. Monte sua oferta acima e toque em “Salvar
-            oferta” para vê-la aqui.
+            Você ainda não salvou nenhuma oferta. Monte sua oferta acima e toque em “Salvar oferta”
+            para vê-la aqui.
           </p>
         )}
         {saved.map((s) => (
@@ -497,7 +507,9 @@ export function OfferMessageEditor({ message, onBack }: { message: string; onBac
   const [error, setError] = useState(false);
   return (
     <section className={panel}>
-      <h2 className="text-xl font-semibold">Mensagem de divulgação da oferta</h2>
+      <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+        Mensagem de divulgação da oferta
+      </h2>
       <p className="text-sm">Modelo automático editável, gerado com os dados da oferta.</p>
       <textarea
         aria-label="Mensagem de divulgação"

@@ -30,10 +30,14 @@ const initial: SalesBrief = {
   gift: false,
   products: [],
 };
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm";
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
-const secondary = "rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
+const panel =
+  "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
 function read<T>(k: string): T[] {
   const x = JSON.parse(localStorage.getItem(k) || "[]");
   if (!Array.isArray(x)) throw Error("Dados inválidos");
@@ -213,12 +217,18 @@ export function SalesToday({
         }
       />
       <section className={panel}>
-        <h2 className="text-xl font-semibold">1. O que você precisa hoje?</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          1. O que você precisa hoje?
+        </h2>
         <fieldset disabled={busy} className="space-y-3">
           {needs.map((n) => (
-            <label key={n} className="flex gap-3 rounded-xl border border-[#F5DFE5] p-3">
+            <label
+              key={n}
+              className="flex min-h-12 items-center gap-3 rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] p-4"
+            >
               <input
                 type="radio"
+                className="h-6 w-6 shrink-0 accent-[#895A68]"
                 name="need"
                 checked={b.need === n}
                 onChange={() => change("need", n)}
@@ -229,7 +239,9 @@ export function SalesToday({
         </fieldset>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">2. Sua meta e produtos</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          2. Sua meta e produtos
+        </h2>
         <fieldset disabled={busy} className="space-y-3">
           <label className="block text-sm">
             Meta de faturamento (R$)
@@ -263,11 +275,20 @@ export function SalesToday({
             </select>
           </label>
           <p className="font-medium">Produtos disponíveis ou sob encomenda</p>
-          {!catalog.length && <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para montar seu plano de vendas aqui.</p>}
+          {!catalog.length && (
+            <p className="text-sm">
+              Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para
+              montar seu plano de vendas aqui.
+            </p>
+          )}
           {catalog.map((p) => (
-            <label key={p.id} className="flex gap-2">
+            <label
+              key={p.id}
+              className="flex min-h-12 items-center gap-3 rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] px-4 py-3"
+            >
               <input
                 type="checkbox"
+                className="h-6 w-6 shrink-0 accent-[#895A68]"
                 checked={b.products.some((x) => x.id === p.id)}
                 onChange={() => toggle(p)}
               />
@@ -275,7 +296,10 @@ export function SalesToday({
             </label>
           ))}
           {b.products.map((p) => (
-            <div key={p.id} className="space-y-2 rounded-xl border p-3">
+            <div
+              key={p.id}
+              className="space-y-2 rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] p-4"
+            >
               <p className="font-medium">{p.name}</p>
               <label className="block text-sm">
                 Disponibilidade
@@ -314,17 +338,19 @@ export function SalesToday({
             </div>
           ))}
           <p className="text-xs">Ajustes aqui valem apenas para esta estratégia.</p>
-          <label className="flex gap-2">
+          <label className="flex min-h-12 items-center gap-3">
             <input
               type="checkbox"
+              className="h-6 w-6 shrink-0 accent-[#895A68]"
               checked={b.discount}
               onChange={(e) => change("discount", e.target.checked)}
             />
             Posso oferecer desconto
           </label>
-          <label className="flex gap-2">
+          <label className="flex min-h-12 items-center gap-3">
             <input
               type="checkbox"
+              className="h-6 w-6 shrink-0 accent-[#895A68]"
               checked={b.gift}
               onChange={(e) => change("gift", e.target.checked)}
             />
@@ -332,9 +358,10 @@ export function SalesToday({
           </label>
         </fieldset>
         {!provider && (
-          <label className="flex gap-2 text-sm">
+          <label className="flex min-h-12 items-center gap-3 text-base">
             <input
               type="checkbox"
+              className="h-6 w-6 shrink-0 accent-[#895A68]"
               checked={useAI}
               disabled={busy}
               onChange={(e) => setUseAI(e.target.checked)}
@@ -350,7 +377,9 @@ export function SalesToday({
       {current && stats && (
         <>
           <section className={panel}>
-            <h2 className="text-xl font-semibold">3. Sua estratégia</h2>
+            <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+              3. Sua estratégia
+            </h2>
             <p className="text-xs">
               {current.source === "IA" ? "Gerada com IA" : "Plano local, sem IA"} · Prazo:{" "}
               {current.brief.deadline.split("-").reverse().join("/")}
@@ -362,9 +391,10 @@ export function SalesToday({
               Tarefas ({current.done.length}/{current.plan.tasks.length})
             </p>
             {current.plan.tasks.map((t, i) => (
-              <label key={i} className="flex gap-2 rounded-xl bg-[#F5DFE5] p-3">
+              <label key={i} className="flex gap-2 rounded-2xl bg-[#FDF3F6] p-4">
                 <input
                   type="checkbox"
+                  className="h-6 w-6 shrink-0 accent-[#895A68]"
                   checked={current.done.includes(i)}
                   onChange={() =>
                     update({
@@ -423,8 +453,10 @@ export function SalesToday({
             <p className="text-xs">Uma nova estratégia mantém a anterior no histórico.</p>
           </section>
           <section className={panel}>
-            <h2 className="text-xl font-semibold">4. Acompanhe sua meta</h2>
-            <div className="rounded-xl bg-[#F5DFE5] p-4">
+            <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+              4. Acompanhe sua meta
+            </h2>
+            <div className="rounded-2xl bg-[#FDF3F6] p-4">
               <p>Faturamento registrado</p>
               <p className="text-2xl font-semibold">
                 {money(stats.total)} / {money(Number(current.brief.goal))}
@@ -485,7 +517,9 @@ export function SalesToday({
         </>
       )}
       <section className={panel}>
-        <h2 className="text-xl font-semibold">Atalhos para executar</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          Atalhos para executar
+        </h2>
         <div className="flex flex-wrap gap-2">
           {shortcuts.map((s) => (
             <button
@@ -499,10 +533,11 @@ export function SalesToday({
         </div>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">Estratégias salvas</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">Estratégias salvas</h2>
         {saved.length === 0 && (
           <p className="text-sm text-[#895A68]">
-            Você ainda não salvou nenhuma estratégia. Monte seu plano acima e toque em “Salvar estratégia” para vê-lo aqui.
+            Você ainda não salvou nenhuma estratégia. Monte seu plano acima e toque em “Salvar
+            estratégia” para vê-lo aqui.
           </p>
         )}
         {saved.map((s) => (

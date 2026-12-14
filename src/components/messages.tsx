@@ -18,10 +18,14 @@ type RecordMessage = {
   source: "modelo" | "IA";
 };
 const key = "criarte-vendas-v1-messages";
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm";
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
-const secondary = "rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
+const panel =
+  "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
 function read<T>(k: string): T[] {
   const data = JSON.parse(localStorage.getItem(k) || "[]");
   if (!Array.isArray(data)) throw Error("Dados inválidos");
@@ -211,11 +215,14 @@ export function Messages({
         }
       />
       <section className={panel}>
-        <h2 className="text-xl font-semibold">1. Personalize sua mensagem</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          1. Personalize sua mensagem
+        </h2>
         {!provider && (
           <label className="block text-sm font-medium">
             <input
               type="checkbox"
+              className="h-6 w-6 shrink-0 accent-[#895A68]"
               checked={useAI}
               disabled={busy}
               onChange={(e) => setUseAI(e.target.checked)}
@@ -299,7 +306,7 @@ export function Messages({
         </button>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">2. Sua mensagem</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">2. Sua mensagem</h2>
         <p className="text-xs">
           {source === "IA" ? "Gerada com IA" : "Modelo automático, sem IA"} — revise antes de
           enviar.
@@ -374,7 +381,9 @@ export function Messages({
         <AppNotice message={notice} error={error} />
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">3. Histórico e favoritos</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          3. Histórico e favoritos
+        </h2>
         <div className="flex gap-2">
           <button className={favorites ? secondary : primary} onClick={() => setFavorites(false)}>
             Histórico

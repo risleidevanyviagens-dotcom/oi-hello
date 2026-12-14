@@ -6,10 +6,14 @@ import type { Pricing } from "../lib/pricing";
 type Product = Record<string, string>;
 const productKey = "criarte-vendas-v1-products";
 const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 font-medium text-white disabled:opacity-50";
-const secondary = "rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
+const panel =
+  "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
 function readProducts(): Product[] {
   const data = JSON.parse(localStorage.getItem(productKey) || "[]");
   if (!Array.isArray(data)) throw Error("Dados inválidos");
@@ -171,7 +175,9 @@ export function PricingCalculator({
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <section className={panel}>
-        <h2 className="text-xl font-semibold">1. Custos de produção</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          1. Custos de produção
+        </h2>
         <p className="text-sm text-[#75535e]">Informe os gastos para produzir uma unidade.</p>
         {field(
           "materials",
@@ -201,7 +207,7 @@ export function PricingCalculator({
         )}
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">2. Precificação</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">2. Precificação</h2>
         {field(
           "margin",
           "Margem de lucro desejada (%)",
@@ -214,7 +220,9 @@ export function PricingCalculator({
         )}
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">3. Resultado automático</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          3. Resultado automático
+        </h2>
         {result ? (
           <div className="space-y-3" aria-live="polite">
             {[
@@ -231,7 +239,7 @@ export function PricingCalculator({
                 <strong>{value}</strong>
               </div>
             ))}
-            <div className="rounded-2xl bg-[#F5DFE5] p-5">
+            <div className="rounded-[1.75rem] border border-[#F5DFE5] bg-gradient-to-br from-[#FDF3F6] to-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)]">
               <p className="text-sm">Preço de venda sugerido</p>
               <p className="text-3xl font-semibold text-[#895A68]">{money(result.price)}</p>
             </div>
@@ -259,7 +267,9 @@ export function PricingCalculator({
         </button>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">4. Salvar no produto</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          4. Salvar no produto
+        </h2>
         <label className="block text-sm">
           Produto cadastrado
           <select className={input} value={productId} onChange={(e) => select(e.target.value)}>
@@ -284,7 +294,10 @@ export function PricingCalculator({
           </p>
         )}
         {!products.length && (
-          <p className="text-sm">Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para salvar o cálculo aqui.</p>
+          <p className="text-sm">
+            Você ainda não cadastrou nenhum produto. Cadastre um produto em “Meus Produtos” para
+            salvar o cálculo aqui.
+          </p>
         )}
         <p className="text-xs text-[#75535e]">
           Ao abrir um produto com cálculo salvo, você poderá alterar os valores e recalcular

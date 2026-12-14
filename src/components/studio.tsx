@@ -11,10 +11,14 @@ import type { MessageSeed } from "../lib/messages";
 type Product = Record<string, string>;
 type SavedOffer = { id: string; draft: OfferDraft };
 type GalleryItem = { id: string; image: string; name: string; seed: MessageSeed; format: string };
-const panel = "space-y-4 rounded-2xl bg-white p-5 shadow-sm";
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-base";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 text-white disabled:opacity-50";
-const secondary = "rounded-xl border border-[#C68C9D] px-4 py-3 text-sm disabled:opacity-50";
+const panel =
+  "cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
 const empty: Banner = { name: "", headline: "", price: "", terms: "", logo: "" };
 const galleryKey = "criarte-vendas-v1-gallery";
 function read<T>(key: string): T[] {
@@ -276,7 +280,9 @@ export function Studio({
         }
       />
       <section className={panel}>
-        <h2 className="text-xl font-semibold">1. Escolha a fotografia</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          1. Escolha a fotografia
+        </h2>
         <fieldset disabled={busy} className="space-y-3">
           <label className="block text-sm">
             Produto cadastrado
@@ -326,7 +332,7 @@ export function Studio({
         </fieldset>
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">2. Escolha a edição</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">2. Escolha a edição</h2>
         <fieldset disabled={busy} className="space-y-3">
           <label className="block text-sm">
             Ferramenta
@@ -344,9 +350,10 @@ export function Studio({
             </select>
           </label>
           {edit === edits[6] && (
-            <label className="flex gap-2 text-sm">
+            <label className="flex min-h-12 items-center gap-3 text-base">
               <input
                 type="checkbox"
+                className="h-6 w-6 shrink-0 accent-[#895A68]"
                 checked={aiBackground}
                 onChange={(e) => {
                   setAiBackground(e.target.checked);
@@ -445,6 +452,7 @@ export function Studio({
                   />
                   <input
                     type="checkbox"
+                    className="h-6 w-6 shrink-0 accent-[#895A68]"
                     checked={maskApproved}
                     onChange={(e) => setMaskApproved(e.target.checked)}
                   />
@@ -545,7 +553,9 @@ export function Studio({
         <AppNotice message={notice} error={error} />
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">3. Compare e divulgue</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
+          3. Compare e divulgue
+        </h2>
         {result ? (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -588,12 +598,20 @@ export function Studio({
         )}
       </section>
       <section className={panel}>
-        <h2 className="text-xl font-semibold">4. Minha galeria</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-[#563944]">4. Minha galeria</h2>
         <p className="text-xs">Imagens salvas neste navegador.</p>
-        {!gallery.length && <p className="text-sm">Você ainda não salvou nenhuma imagem. Edite uma foto acima e toque em “Salvar na galeria” para vê-la aqui.</p>}
+        {!gallery.length && (
+          <p className="text-sm">
+            Você ainda não salvou nenhuma imagem. Edite uma foto acima e toque em “Salvar na
+            galeria” para vê-la aqui.
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {gallery.map((g) => (
-            <article key={g.id} className="space-y-2 rounded-xl border border-[#F5DFE5] p-3">
+            <article
+              key={g.id}
+              className="space-y-2 rounded-2xl border border-[#F5DFE5] bg-[#FDF8FA] p-4"
+            >
               <img src={g.image} alt={g.name} className="h-48 w-full object-contain" />
               <p className="font-medium">{g.name}</p>
               <p className="text-xs">{g.format}</p>

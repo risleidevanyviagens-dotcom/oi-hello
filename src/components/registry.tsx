@@ -39,9 +39,12 @@ const clientFields: Field[] = [
   { key: "nextContact", label: "Próximo contato", type: "date" },
   { key: "notes", label: "Observações", type: "textarea" },
 ];
-const input = "mt-1 w-full rounded-xl border border-[#C68C9D] bg-white p-3 text-sm";
-const primary = "rounded-xl bg-[#895A68] px-4 py-3 font-medium text-white";
-const secondary = "rounded-xl border border-[#C68C9D] px-3 py-2 text-sm";
+const input =
+  "mt-1.5 w-full min-h-12 rounded-2xl border border-[#E4C7D0] bg-white px-4 py-3 text-base text-[#563944] outline-none transition placeholder:text-[#B08E99] focus:border-[#C68C9D] focus:ring-4 focus:ring-[#F5DFE5]";
+const primary =
+  "min-h-[52px] rounded-2xl bg-gradient-to-br from-[#A06B7C] to-[#895A68] px-5 py-3 text-base font-semibold text-white shadow-[0_14px_24px_-12px_rgba(137,90,104,0.8)] transition hover:brightness-[1.04] active:scale-[0.98] disabled:opacity-50";
+const secondary =
+  "min-h-12 rounded-2xl border border-[#C68C9D] bg-white px-4 py-3 text-base font-medium text-[#895A68] transition hover:bg-[#FDF3F6] active:scale-[0.98] disabled:opacity-50";
 const money = (n: string) =>
   Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 function historyOf(e: Entry): { date: string; kind: string; detail: string }[] {
@@ -197,7 +200,7 @@ export function Registry({
   );
   return (
     <div className="space-y-5">
-      <p className="rounded-xl bg-[#F5DFE5] p-3 text-sm">
+      <p className="rounded-2xl bg-[#FDF3F6] p-4 text-sm">
         Dados salvos neste navegador. Sincronização entre dispositivos e contas privadas ainda
         dependem da configuração do banco de dados.
       </p>
@@ -215,7 +218,7 @@ export function Registry({
         )}
       </div>
       {!products && due.length > 0 && (
-        <section className="rounded-xl bg-white p-4">
+        <section className="cv-rise rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6">
           <h2 className="font-semibold">Contatos pendentes</h2>
           {due.map((r) => (
             <p key={r.id} className="mt-2 text-sm">
@@ -225,7 +228,7 @@ export function Registry({
         </section>
       )}
       {!products && (
-        <section className="space-y-3 rounded-2xl bg-white p-4">
+        <section className="space-y-3 cv-rise rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6">
           <h2 className="font-semibold">Oportunidades de vendas</h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {groups.map((g) => (
@@ -246,8 +249,11 @@ export function Registry({
         </section>
       )}
       {draft && (
-        <form onSubmit={save} className="space-y-4 rounded-2xl bg-white p-5 shadow-sm">
-          <h2 className="text-xl font-semibold">
+        <form
+          onSubmit={save}
+          className="cv-rise space-y-4 rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6"
+        >
+          <h2 className="text-xl font-semibold tracking-tight text-[#563944]">
             {draft.id ? "Editar cadastro" : "Novo cadastro"}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -357,7 +363,10 @@ export function Registry({
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         {shown.map((r) => (
-          <article key={r.id} className="space-y-3 rounded-2xl bg-white p-5 shadow-sm">
+          <article
+            key={r.id}
+            className="space-y-3 cv-rise rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6"
+          >
             {products && r.photo && (
               <img src={r.photo} alt={r.name} className="h-40 w-full rounded-xl object-contain" />
             )}
@@ -626,7 +635,7 @@ export function Registry({
         ))}
       </div>
       {ready && !shown.length && (
-        <p className="rounded-xl bg-white p-5 text-sm">
+        <p className="cv-rise rounded-[1.75rem] border border-[#F5DFE5] bg-white p-5 shadow-[0_18px_35px_-24px_rgba(137,90,104,0.45)] sm:p-6 text-base leading-relaxed text-[#75535e]">
           {rows.length === 0
             ? products
               ? "Você ainda não cadastrou nenhum produto. Toque em “Novo produto” para começar."
